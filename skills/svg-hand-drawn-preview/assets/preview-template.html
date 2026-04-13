@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>{{TITLE}}</title>
+  <style>
+    :root {
+      --bg: #f5f0e7;
+      --panel: rgba(255, 255, 255, 0.82);
+      --ink: #171615;
+      --muted: #6a6258;
+      --accent: #bf5b2d;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      padding: 20px;
+      background:
+        radial-gradient(circle at top, rgba(255,255,255,0.72), transparent 40%),
+        var(--bg);
+      color: var(--ink);
+      font: 14px/1.45 "Segoe UI", system-ui, sans-serif;
+    }
+
+    .shell {
+      width: min(1200px, 100%);
+      margin: 0 auto;
+      display: grid;
+      grid-template-columns: 320px minmax(0, 1fr);
+      gap: 16px;
+    }
+
+    .panel {
+      border: 1px solid rgba(23, 22, 21, 0.12);
+      background: var(--panel);
+      padding: 16px;
+    }
+
+    .canvas {
+      min-height: 70vh;
+      display: grid;
+      place-items: center;
+      background: rgba(255,255,255,0.45);
+    }
+
+    svg {
+      width: min(100%, 780px);
+      height: auto;
+    }
+  </style>
+</head>
+<body>
+  <main class="shell">
+    <section class="panel">
+      <h1>{{TITLE}}</h1>
+      <p>{{SUMMARY}}</p>
+      <div id="controls"></div>
+    </section>
+    <section class="panel canvas">
+      <div id="svg-host">
+        {{SVG_MARKUP}}
+      </div>
+    </section>
+  </main>
+
+  <script>
+    window.__ANIMATION_PLAN__ = {{ANIMATION_PLAN_JSON}};
+  </script>
+</body>
+</html>

@@ -1,0 +1,3048 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>SVG 手绘路径动画演示</title>
+  <style>
+    :root {
+      --paper: #f7f1e6;
+      --ink: #181716;
+      --muted: #5f5a54;
+      --panel: rgba(255, 250, 243, 0.72);
+      --line: rgba(24, 23, 22, 0.12);
+      --accent: #204e57;
+      --accent-soft: rgba(32, 78, 87, 0.14);
+      --signal: #cb5f2b;
+      --signal-soft: rgba(203, 95, 43, 0.16);
+      --shadow: 0 28px 90px rgba(37, 24, 13, 0.16);
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: "Avenir Next", "Segoe UI", sans-serif;
+      color: var(--ink);
+      background:
+        radial-gradient(circle at 16% 20%, rgba(203, 95, 43, 0.14), transparent 26%),
+        radial-gradient(circle at 80% 18%, rgba(32, 78, 87, 0.14), transparent 24%),
+        linear-gradient(135deg, #efe4d1 0%, #f7f1e6 48%, #ebe1cf 100%);
+      display: grid;
+      place-items: center;
+      padding: 10px;
+    }
+
+    body::before {
+      content: "";
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      opacity: 0.05;
+      background-image:
+        radial-gradient(circle at 20% 20%, #000 0.5px, transparent 0.8px),
+        radial-gradient(circle at 70% 70%, #000 0.4px, transparent 0.7px);
+      background-size: 12px 12px, 17px 17px;
+    }
+
+    .stage {
+      width: min(1260px, 100%);
+      height: min(940px, calc(100vh - 20px));
+      display: grid;
+      grid-template-columns: minmax(360px, 420px) minmax(420px, 1fr);
+      gap: 14px;
+      align-items: stretch;
+    }
+
+    .panel {
+      position: relative;
+      overflow: hidden;
+      border: 1px solid var(--line);
+      background:
+        linear-gradient(180deg, rgba(255, 255, 255, 0.36), rgba(255, 255, 255, 0.1)),
+        var(--panel);
+      box-shadow: var(--shadow);
+    }
+
+    .copy {
+      min-height: 0;
+      padding: 18px 16px 16px;
+      display: grid;
+      gap: 10px;
+      grid-template-rows: auto auto auto minmax(0, 1fr) auto;
+    }
+
+    .lead {
+      margin: 0;
+      font-size: 14px;
+      line-height: 1.6;
+      color: var(--muted);
+      max-width: 30ch;
+    }
+
+    .notes {
+      display: grid;
+      gap: 6px;
+    }
+
+    .note {
+      padding: 8px 10px 7px;
+      border-left: 3px solid var(--accent);
+      background: rgba(255, 255, 255, 0.48);
+    }
+
+    .note strong {
+      display: block;
+      margin-bottom: 2px;
+      font-size: 11px;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--accent);
+    }
+
+    .note span {
+      display: block;
+      font-size: 12px;
+      line-height: 1.35;
+      color: var(--muted);
+    }
+
+    .eyebrow {
+      margin: 0;
+      font-size: 12px;
+      letter-spacing: 0.26em;
+      text-transform: uppercase;
+      color: var(--signal);
+    }
+
+    h1 {
+      margin: 0;
+      font-family: "Times New Roman", Georgia, serif;
+      font-size: clamp(34px, 4.8vw, 52px);
+      line-height: 0.94;
+      letter-spacing: -0.04em;
+    }
+
+    .lead {
+      margin: 0;
+      font-size: 17px;
+      line-height: 1.72;
+      color: var(--muted);
+      max-width: 30ch;
+    }
+
+    .controls {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+    }
+
+    button {
+      appearance: none;
+      border: 0;
+      cursor: pointer;
+      font: inherit;
+    }
+
+    select {
+      appearance: none;
+      border: 1px solid rgba(24, 23, 22, 0.14);
+      background: rgba(255, 255, 255, 0.82);
+      color: var(--ink);
+      font: inherit;
+      padding: 10px 34px 10px 12px;
+      line-height: 1.2;
+    }
+
+    .primary {
+      padding: 10px 16px;
+      background: var(--ink);
+      color: #f9f5ef;
+      letter-spacing: 0.02em;
+      box-shadow: 0 12px 26px rgba(24, 23, 22, 0.18);
+      transition: transform 180ms ease, box-shadow 180ms ease;
+    }
+
+    .primary:hover {
+      transform: translateY(-1px);
+      box-shadow: 0 14px 30px rgba(24, 23, 22, 0.22);
+    }
+
+    .primary:disabled {
+      cursor: wait;
+      opacity: 0.72;
+      transform: none;
+      box-shadow: 0 12px 26px rgba(24, 23, 22, 0.12);
+    }
+
+    .secondary {
+      padding: 10px 14px;
+      border: 1px solid rgba(24, 23, 22, 0.14);
+      background: rgba(255, 255, 255, 0.72);
+      color: var(--ink);
+      letter-spacing: 0.01em;
+      transition: background 180ms ease, transform 180ms ease;
+    }
+
+    .secondary:hover {
+      background: rgba(255, 255, 255, 0.92);
+      transform: translateY(-1px);
+    }
+
+    .timing {
+      color: var(--muted);
+      font-size: 13px;
+    }
+
+    .slider-group {
+      display: grid;
+      gap: 7px;
+    }
+
+    .autodraw {
+      min-height: 0;
+      display: grid;
+      gap: 7px;
+      padding: 9px;
+      grid-template-rows: auto auto minmax(0, 1fr) auto auto auto;
+      border: 1px solid rgba(24, 23, 22, 0.1);
+      background: rgba(255, 255, 255, 0.46);
+    }
+
+    .autodraw-head {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .autodraw-title {
+      margin: 0;
+      font-size: 13px;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--accent);
+    }
+
+    .autodraw-tip {
+      margin: 0;
+      font-size: 12px;
+      line-height: 1.45;
+      color: var(--muted);
+    }
+
+    .field {
+      display: grid;
+      gap: 6px;
+    }
+
+    .field label {
+      font-size: 12px;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: var(--muted);
+    }
+
+    .field input {
+      width: 100%;
+      border: 1px solid rgba(24, 23, 22, 0.14);
+      background: rgba(255, 255, 255, 0.82);
+      color: var(--ink);
+      font: inherit;
+      padding: 10px 12px;
+    }
+
+    .field textarea {
+      width: 100%;
+      min-height: 72px;
+      resize: vertical;
+      border: 1px solid rgba(24, 23, 22, 0.14);
+      background: rgba(255, 255, 255, 0.82);
+      color: var(--ink);
+      font: inherit;
+      padding: 10px 12px;
+    }
+
+    .sketch-pad {
+      width: 100%;
+      height: 100%;
+      min-height: 280px;
+      display: block;
+      border: 1px solid rgba(24, 23, 22, 0.12);
+      background:
+        linear-gradient(180deg, rgba(255,255,255,0.94), rgba(255,255,255,0.78)),
+        repeating-linear-gradient(0deg, transparent 0 23px, rgba(24, 23, 22, 0.04) 23px 24px);
+      cursor: crosshair;
+      touch-action: none;
+    }
+
+    .autodraw-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+    }
+
+    .candidate-list {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      max-height: 70px;
+      overflow: auto;
+    }
+
+    .candidate-chip {
+      padding: 8px 10px;
+      border: 1px solid rgba(24, 23, 22, 0.14);
+      background: rgba(255, 255, 255, 0.8);
+      color: var(--ink);
+      font: inherit;
+      font-size: 12px;
+      line-height: 1.2;
+    }
+
+    .candidate-chip:hover {
+      background: rgba(255, 255, 255, 0.96);
+    }
+
+    .autodraw-result {
+      min-height: 0;
+      font-size: 11px;
+      line-height: 1.4;
+      color: var(--muted);
+    }
+
+    .select-row {
+      display: grid;
+      grid-template-columns: 72px 1fr;
+      gap: 8px;
+      align-items: center;
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    .select-row label {
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+    }
+
+    .slider-row {
+      display: grid;
+      grid-template-columns: 72px 1fr auto;
+      gap: 8px;
+      align-items: center;
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    .slider-row label {
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+    }
+
+    .slider-row input[type="range"] {
+      width: 100%;
+      accent-color: var(--signal);
+    }
+
+    .slider-value {
+      min-width: 52px;
+      text-align: right;
+      font-variant-numeric: tabular-nums;
+      color: var(--ink);
+    }
+
+    .canvas {
+      position: relative;
+      min-height: 0;
+      padding: 12px;
+      display: grid;
+      place-items: center;
+      background:
+        linear-gradient(180deg, rgba(255,255,255,0.46), rgba(255,255,255,0.12)),
+        rgba(255, 252, 246, 0.74);
+    }
+
+    .canvas::before {
+      content: "";
+      position: absolute;
+      inset: 10px;
+      border: 1px solid rgba(24, 23, 22, 0.08);
+      pointer-events: none;
+    }
+
+    svg {
+      width: min(100%, 760px);
+      height: auto;
+      overflow: visible;
+    }
+
+    .guide {
+      stroke: rgba(24, 23, 22, 0.08);
+      stroke-width: 1;
+      fill: none;
+      stroke-dasharray: 4 8;
+    }
+
+    [data-draw] {
+      visibility: hidden;
+    }
+
+    [data-fill] {
+      opacity: 0;
+      transform-box: fill-box;
+      transform-origin: center;
+      transition: opacity 500ms ease, transform 500ms ease;
+    }
+
+    [data-fill].is-visible {
+      opacity: 1;
+      transform: scale(1);
+    }
+
+    .scribe-pen {
+      fill: var(--signal);
+      filter: drop-shadow(0 0 12px rgba(203, 95, 43, 0.5));
+      opacity: 0;
+    }
+
+    .scribe-glow {
+      fill: rgba(203, 95, 43, 0.18);
+      opacity: 0;
+    }
+
+    .scribe-shadow {
+      fill: rgba(24, 23, 22, 0.14);
+      opacity: 0;
+    }
+
+    .imported-artwork {
+      width: min(100%, 760px);
+      height: auto;
+      overflow: visible;
+    }
+
+    #svg-host {
+      width: min(100%, 760px);
+      height: 100%;
+      display: grid;
+      place-items: center;
+    }
+
+    .imported-artwork [data-fill].is-visible,
+    .imported-artwork .fill-reveal.is-visible {
+      opacity: 1;
+    }
+
+    @media (max-width: 960px) {
+      .stage {
+        height: auto;
+        grid-template-columns: 1fr;
+      }
+
+      .copy {
+        grid-template-rows: none;
+      }
+
+      .autodraw {
+        grid-template-rows: none;
+      }
+
+      .canvas {
+        min-height: 560px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main class="stage">
+    <section class="panel copy">
+      <div>
+        <p class="eyebrow">SVG Draw Motion</p>
+        <h1>像手在纸上慢慢画出来</h1>
+      </div>
+
+      <p class="lead">导入 SVG 后，可以按路径顺序播放描边和填充动画。左侧控制区保留播放、导入和动画参数，右侧专注展示绘制结果。</p>
+
+      <div class="notes">
+        <div class="note">
+          <strong>逐段绘制</strong>
+          <span>每条路径会按顺序推进，适合线稿、图标和简单插画。</span>
+        </div>
+        <div class="note">
+          <strong>笔尖跟随</strong>
+          <span>描边阶段会跟踪当前路径位置，视觉上更接近手绘过程。</span>
+        </div>
+        <div class="note">
+          <strong>填充显现</strong>
+          <span>轮廓完成后再进入填充动画，便于切换不同的展示风格。</span>
+        </div>
+      </div>
+
+      <div class="controls">
+        <button class="primary" type="button" id="replay">播放动画</button>
+        <button class="secondary" type="button" id="import-trigger">导入 SVG</button>
+        <input type="file" id="svg-file-input" accept=".svg,image/svg+xml" hidden>
+        <span class="timing" id="timing">请选择动画后点击播放</span>
+      </div>
+
+      <!--
+      <section class="autodraw" aria-labelledby="text-draw-title">
+        <div class="autodraw-head">
+          <p class="autodraw-title" id="text-draw-title">文字转 Path</p>
+          <p class="autodraw-tip">输入文字后生成 SVG 路径动画</p>
+        </div>
+        <div class="field">
+          <label for="text-input">文字</label>
+          <textarea id="text-input" placeholder="例如：HELLO / OpenAI / 2026">HELLO</textarea>
+        </div>
+        <div class="autodraw-actions">
+          <button class="primary" type="button" id="generate-text-path">生成文字 SVG</button>
+        </div>
+        <div class="autodraw-result" id="text-draw-result">默认使用衬线字体轮廓，生成后可直接播放当前动画。</div>
+      </section>
+      -->
+
+      <div class="slider-group">
+        <div class="select-row">
+          <label for="animation-mode">动画</label>
+          <select id="animation-mode">
+            <optgroup label="Path 动画">
+              <option value="draw">基础手绘</option>
+              <option value="backstroke">回锋收笔</option>
+              <option value="corner-slow">转折减速</option>
+              <option value="layered-pass">多次描绘从浅细到深粗</option>
+              <option value="touchup">局部补线</option>
+              <option value="multi-stroke">多笔拼成一条线</option>
+              <option value="eraser">橡皮擦修正</option>
+              <option value="spotlight">聚光手绘</option>
+              <option value="sketch">铅笔起稿</option>
+              <option value="chalk">粉笔手绘</option>
+            </optgroup>
+            <optgroup label="Fill 动画">
+              <option value="draw-fill">手绘 + 填充</option>
+              <option value="marker">记号笔涂色</option>
+              <option value="wipe">擦写显现</option>
+              <option value="stamp">盖章显现</option>
+              <option value="sticker">贴纸拼贴</option>
+              <option value="highlight">荧光标注</option>
+              <option value="blueprint">蓝图显影</option>
+              <option value="comic">漫画跳入</option>
+              <option value="peel">揭纸显现</option>
+              <option value="ripple">水波浮现</option>
+            </optgroup>
+          </select>
+        </div>
+        <div class="slider-row">
+          <label for="speed-range">速度</label>
+          <input id="speed-range" type="range" min="0.25" max="10" step="0.05" value="1">
+          <span class="slider-value" id="speed-value">1.00x</span>
+        </div>
+        <div class="slider-row">
+          <label for="progress-range">进度</label>
+          <input id="progress-range" type="range" min="0" max="1000" step="1" value="0">
+          <span class="slider-value" id="progress-value">0%</span>
+        </div>
+      </div>
+    </section>
+
+    <section class="panel canvas">
+      <div id="svg-host">
+      <svg id="scribe-svg" viewBox="0 0 760 760" role="img" aria-label="SVG 手绘动画演示">
+        <defs>
+          <filter id="paper-shadow" x="-20%" y="-20%" width="140%" height="140%">
+            <feDropShadow dx="0" dy="12" stdDeviation="14" flood-color="rgba(24, 23, 22, 0.14)"/>
+          </filter>
+        </defs>
+
+        <path class="guide" d="M130 580 C 220 650, 540 650, 630 580" />
+
+        <path
+          data-draw
+          data-duration="820"
+          data-ease="linear"
+          d="M381 143
+             C 338 143, 303 178, 303 221
+             C 303 263, 333 295, 351 321
+             C 364 339, 368 356, 368 384"
+          fill="none"
+          stroke="#181716"
+          stroke-width="13"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+        />
+
+        <path
+          data-draw
+          data-duration="860"
+          d="M381 143
+             C 424 143, 459 178, 459 221
+             C 459 263, 429 295, 411 321
+             C 398 339, 394 356, 394 384"
+          fill="none"
+          stroke="#181716"
+          stroke-width="13"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+        />
+
+        <path
+          data-draw
+          data-duration="540"
+          d="M347 409 C 364 398, 398 398, 415 409"
+          fill="none"
+          stroke="#181716"
+          stroke-width="13"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+        />
+
+        <path
+          data-draw
+          data-duration="720"
+          d="M361 430 C 359 479, 348 521, 330 560"
+          fill="none"
+          stroke="#181716"
+          stroke-width="13"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+        />
+
+        <path
+          data-draw
+          data-duration="730"
+          d="M401 430 C 403 479, 414 521, 432 560"
+          fill="none"
+          stroke="#181716"
+          stroke-width="13"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+        />
+
+        <path
+          data-draw
+          data-duration="680"
+          d="M330 560 C 363 575, 399 575, 432 560"
+          fill="none"
+          stroke="#181716"
+          stroke-width="13"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+        />
+
+        <path
+          data-draw
+          data-duration="460"
+          d="M382 102 L382 64"
+          fill="none"
+          stroke="#181716"
+          stroke-width="11"
+          stroke-linecap="round"
+        />
+
+        <path
+          data-draw
+          data-duration="420"
+          d="M304 152 L277 126"
+          fill="none"
+          stroke="#181716"
+          stroke-width="11"
+          stroke-linecap="round"
+        />
+
+        <path
+          data-draw
+          data-duration="420"
+          d="M458 152 L485 126"
+          fill="none"
+          stroke="#181716"
+          stroke-width="11"
+          stroke-linecap="round"
+        />
+
+        <path
+          data-draw
+          data-duration="700"
+          d="M165 562 C 240 501, 286 478, 330 463"
+          fill="none"
+          stroke="#cb5f2b"
+          stroke-width="10"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+        />
+
+        <path
+          data-draw
+          data-duration="700"
+          d="M597 562 C 522 501, 476 478, 432 463"
+          fill="none"
+          stroke="#cb5f2b"
+          stroke-width="10"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+        />
+
+        <path
+          data-draw
+          data-duration="440"
+          d="M162 562 C 148 571, 140 584, 138 598"
+          fill="none"
+          stroke="#cb5f2b"
+          stroke-width="10"
+          stroke-linecap="round"
+        />
+
+        <path
+          data-draw
+          data-duration="440"
+          d="M600 562 C 614 571, 622 584, 624 598"
+          fill="none"
+          stroke="#cb5f2b"
+          stroke-width="10"
+          stroke-linecap="round"
+        />
+
+        <path
+          data-fill
+          data-fill-order="1"
+          d="M331 548
+             C 345 515, 353 477, 355 427
+             L 407 427
+             C 409 477, 417 515, 431 548
+             C 401 564, 361 564, 331 548 Z"
+          fill="#204e57"
+          style="transform: scale(0.96);"
+        />
+
+        <path
+          data-fill
+          data-fill-order="2"
+          d="M317 223
+             C 317 187, 346 158, 382 158
+             C 418 158, 445 187, 445 223
+             C 445 258, 420 287, 405 309
+             C 393 327, 389 345, 389 383
+             L 375 383
+             C 375 345, 371 327, 359 309
+             C 344 287, 317 258, 317 223 Z"
+          fill="#f0b24a"
+          style="transform: scale(0.92);"
+        />
+
+      </svg>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    function easeLinear(t) {
+      return t;
+    }
+
+    function easeInOutCubic(t) {
+      return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+    }
+
+    function easeOutQuart(t) {
+      return 1 - Math.pow(1 - t, 4);
+    }
+
+    function easeOutBack(t) {
+      const c1 = 1.70158;
+      const c3 = c1 + 1;
+      return 1 + c3 * Math.pow(t - 1, 3) + c1 * Math.pow(t - 1, 2);
+    }
+
+    const easingMap = {
+      linear: easeLinear,
+      "in-out": easeInOutCubic,
+      "out-quart": easeOutQuart
+    };
+
+    function prepareStroke(path) {
+      if (path.nodeName && path.nodeName.toLowerCase() === "text") {
+        path.style.visibility = "visible";
+        path.style.clipPath = "inset(0 100% 0 0)";
+        return typeof path.getComputedTextLength === "function"
+          ? path.getComputedTextLength() * 1.35
+          : 1000;
+      }
+
+      const length = typeof path.getTotalLength === "function"
+        ? path.getTotalLength()
+        : typeof path.getComputedTextLength === "function"
+          ? path.getComputedTextLength() * 1.35
+          : 1000;
+      path.style.strokeDasharray = length.toFixed(2);
+      path.style.strokeDashoffset = length.toFixed(2);
+      path.style.visibility = "visible";
+      return length;
+    }
+
+    function hideFills(fillItems) {
+      fillItems.forEach((item) => {
+        item.node.classList.remove("is-visible");
+
+        if (item.type === "restore-fill") {
+          item.node.style.fill = "none";
+          item.node.style.opacity = item.hiddenOpacity;
+          return;
+        }
+
+        item.node.style.opacity = item.hiddenOpacity;
+      });
+    }
+
+    function setPenPosition(nodes, point) {
+      nodes.pen.setAttribute("cx", point.x);
+      nodes.pen.setAttribute("cy", point.y);
+
+      nodes.glow.setAttribute("cx", point.x);
+      nodes.glow.setAttribute("cy", point.y);
+
+      nodes.shadow.setAttribute("cx", point.x + 10);
+      nodes.shadow.setAttribute("cy", point.y + 18);
+    }
+
+    function buildFillItems(svg, strokes) {
+      const items = [];
+      let order = 1;
+
+      svg.querySelectorAll("[data-fill]").forEach((node) => {
+        const computed = window.getComputedStyle(node);
+        items.push({
+          node,
+          order: Number(node.dataset.fillOrder || order++),
+          type: "fade",
+          hiddenOpacity: "0",
+          visibleOpacity: node.dataset.targetOpacity || "1",
+          fillValue: node.getAttribute("fill") || computed.fill
+        });
+      });
+
+      strokes.forEach((node, index) => {
+        const computed = window.getComputedStyle(node);
+        const fillValue = node.getAttribute("fill") || computed.fill;
+        if (!fillValue || fillValue === "none") {
+          return;
+        }
+
+        if (node.hasAttribute("data-fill")) {
+          return;
+        }
+
+        if (node.dataset.skipFillRestore === "true") {
+          return;
+        }
+
+        items.push({
+          node,
+          order: Number(node.dataset.fillOrder || 1000 + index),
+          type: "restore-fill",
+          fillValue,
+          generatedStroke: node.dataset.generatedStroke === "true",
+          hiddenOpacity: computed.opacity || "1",
+          visibleOpacity: computed.opacity || "1"
+        });
+      });
+
+      return items;
+    }
+
+    function collectShapeNodes(svg) {
+      const selectors = "path, line, polyline, polygon, rect, circle, ellipse";
+      const nodes = [...svg.querySelectorAll(selectors)];
+
+      return nodes.filter((node) => {
+        if (node.closest("defs")) {
+          return false;
+        }
+
+        if (node.hasAttribute("data-static")) {
+          return false;
+        }
+
+        return true;
+      });
+    }
+
+    function parseStrokeWidthValue(value) {
+      if (typeof value !== "string" && typeof value !== "number") {
+        return null;
+      }
+
+      const normalized = String(value).trim();
+      if (!normalized || normalized === "none") {
+        return null;
+      }
+
+      const parsed = Number.parseFloat(normalized);
+      return Number.isFinite(parsed) && parsed > 0 ? parsed : null;
+    }
+
+    function estimateStrokeWidth(node) {
+      const explicitWidth = parseStrokeWidthValue(node.getAttribute("stroke-width"))
+        ?? parseStrokeWidthValue(node.style.strokeWidth);
+
+      if (explicitWidth) {
+        return explicitWidth.toFixed(2);
+      }
+
+      try {
+        const box = node.getBBox();
+        const svg = node.ownerSVGElement;
+        const viewBox = svg?.viewBox?.baseVal;
+        const viewMin = viewBox?.width && viewBox?.height
+          ? Math.min(viewBox.width, viewBox.height)
+          : 800;
+        const minSide = Math.max(0, Math.min(box.width, box.height));
+        const maxAutoWidth = Math.max(2.2, viewMin * 0.0036);
+        const derived = Math.max(
+          Math.min(minSide * 0.012, maxAutoWidth),
+          Math.max(0.95, viewMin * 0.0015)
+        );
+
+        return Number.isFinite(derived) ? derived.toFixed(2) : "1.6";
+      } catch {
+        return "1.6";
+      }
+    }
+
+    function ensurePenNodes(svg) {
+      svg.querySelectorAll(".effect-clone").forEach((node) => node.remove());
+
+      let shadow = svg.querySelector(".scribe-shadow");
+      let glow = svg.querySelector(".scribe-glow");
+      let pen = svg.querySelector(".scribe-pen");
+
+      if (!shadow) {
+        shadow = document.createElementNS("http://www.w3.org/2000/svg", "circle");
+        shadow.setAttribute("class", "scribe-shadow");
+        shadow.setAttribute("r", "19");
+        svg.appendChild(shadow);
+      }
+
+      if (!glow) {
+        glow = document.createElementNS("http://www.w3.org/2000/svg", "circle");
+        glow.setAttribute("class", "scribe-glow");
+        glow.setAttribute("r", "28");
+        svg.appendChild(glow);
+      }
+
+      if (!pen) {
+        pen = document.createElementNS("http://www.w3.org/2000/svg", "circle");
+        pen.setAttribute("class", "scribe-pen");
+        pen.setAttribute("r", "8");
+        svg.appendChild(pen);
+      }
+
+      return { pen, glow, shadow };
+    }
+
+    function createScribeAnimation(svg, options = {}) {
+      const mode = options.mode || "draw-fill";
+      const strokes = [...svg.querySelectorAll("[data-draw]")];
+      const fills = buildFillItems(svg, strokes);
+      const penNodes = ensurePenNodes(svg);
+      const orderedFills = [...fills].sort((a, b) => a.order - b.order);
+      const pauseAfterStroke = options.pauseAfterStroke ?? 60;
+      const finishPause = options.finishPause ?? 260;
+      const fillStagger = options.fillStagger ?? 180;
+      const wipeFillDuration = options.wipeFillDuration ?? 560;
+      const markerFillDuration = options.markerFillDuration ?? 620;
+      const popFillDuration = options.popFillDuration ?? 720;
+      const fadeFillDuration = options.fadeFillDuration ?? 280;
+      const spotlightOpacity = 0.16;
+      const shapeNodes = collectShapeNodes(svg).filter((node) => {
+        return !node.classList.contains("guide")
+          && !node.classList.contains("scribe-pen")
+          && !node.classList.contains("scribe-glow")
+          && !node.classList.contains("scribe-shadow");
+      });
+
+      const strokeTimings = [];
+      let cursor = 0;
+      const sketchGhosts = mode === "sketch"
+        ? strokes.map((path) => {
+            const clone = path.cloneNode(false);
+            clone.removeAttribute("data-draw");
+            clone.classList.add("effect-clone");
+            clone.style.stroke = "rgba(86, 78, 68, 0.22)";
+            clone.style.fill = "none";
+            clone.style.strokeWidth = String(Number(path.getAttribute("stroke-width") || 2) * 0.9);
+            clone.style.strokeDasharray = "8 10";
+            clone.style.strokeLinecap = "round";
+            clone.style.strokeLinejoin = "round";
+            clone.style.pointerEvents = "none";
+            clone.style.visibility = "visible";
+            path.parentNode.insertBefore(clone, path);
+            return clone;
+          })
+        : [];
+      const chalkGhosts = mode === "chalk"
+        ? strokes.map((path) => {
+            const clone = path.cloneNode(false);
+            clone.removeAttribute("data-draw");
+            clone.classList.add("effect-clone");
+            clone.style.stroke = "rgba(245, 243, 235, 0.34)";
+            clone.style.fill = "none";
+            clone.style.strokeWidth = String(Number(path.getAttribute("stroke-width") || 2) * 1.22);
+            clone.style.strokeDasharray = "7 9";
+            clone.style.strokeLinecap = "round";
+            clone.style.strokeLinejoin = "round";
+            clone.style.filter = "blur(0.6px)";
+            clone.style.pointerEvents = "none";
+            clone.style.visibility = "visible";
+            path.parentNode.insertBefore(clone, path);
+            return clone;
+          })
+        : [];
+      const eraserGhosts = mode === "eraser"
+        ? strokes.map((path) => {
+            const clone = path.cloneNode(false);
+            clone.removeAttribute("data-draw");
+            clone.classList.add("effect-clone");
+            clone.style.stroke = "rgba(112, 104, 93, 0.38)";
+            clone.style.fill = "none";
+            clone.style.strokeWidth = String(Number(path.getAttribute("stroke-width") || 2) * 1.08);
+            clone.style.strokeLinecap = "round";
+            clone.style.strokeLinejoin = "round";
+            clone.style.pointerEvents = "none";
+            clone.style.visibility = "visible";
+            path.parentNode.insertBefore(clone, path);
+            return clone;
+          })
+        : [];
+      const layeredGhosts = mode === "layered-pass"
+        ? strokes.map((path) => {
+            const strokeColor = path.getAttribute("stroke") || window.getComputedStyle(path).stroke;
+            const baseWidth = Number(path.getAttribute("stroke-width") || 2);
+            const softClone = path.cloneNode(false);
+            softClone.removeAttribute("data-draw");
+            softClone.classList.add("effect-clone");
+            softClone.style.stroke = strokeColor;
+            softClone.style.fill = "none";
+            softClone.style.opacity = "0";
+            softClone.style.strokeWidth = String(Math.max(1, baseWidth * 0.48));
+            softClone.style.strokeLinecap = "round";
+            softClone.style.strokeLinejoin = "round";
+            softClone.style.pointerEvents = "none";
+            path.parentNode.insertBefore(softClone, path);
+
+            const midClone = path.cloneNode(false);
+            midClone.removeAttribute("data-draw");
+            midClone.classList.add("effect-clone");
+            midClone.style.stroke = strokeColor;
+            midClone.style.fill = "none";
+            midClone.style.opacity = "0";
+            midClone.style.strokeWidth = String(Math.max(1, baseWidth * 0.74));
+            midClone.style.strokeLinecap = "round";
+            midClone.style.strokeLinejoin = "round";
+            midClone.style.pointerEvents = "none";
+            path.parentNode.insertBefore(midClone, path);
+
+            return { softClone, midClone };
+          })
+        : [];
+      const touchupGhosts = mode === "touchup"
+        ? strokes.map((path) => {
+            const strokeColor = path.getAttribute("stroke") || window.getComputedStyle(path).stroke;
+            const baseWidth = Number(path.getAttribute("stroke-width") || 2);
+            const segments = [
+              { start: 0.14, size: 0.14 },
+              { start: 0.46, size: 0.12 },
+              { start: 0.78, size: 0.11 }
+            ].map((segment) => {
+              const clone = path.cloneNode(false);
+              clone.removeAttribute("data-draw");
+              clone.classList.add("effect-clone");
+              clone.style.stroke = strokeColor;
+              clone.style.fill = "none";
+              clone.style.opacity = "0";
+              clone.style.strokeWidth = String(Math.max(1, baseWidth * 0.72));
+              clone.style.strokeLinecap = "round";
+              clone.style.strokeLinejoin = "round";
+              clone.style.pointerEvents = "none";
+              path.parentNode.appendChild(clone);
+              return { clone, ...segment };
+            });
+
+            return segments;
+          })
+        : [];
+      const sketchPreviewRatio = 0.42;
+
+      strokes.forEach((path) => {
+        const length = prepareStroke(path);
+        const delay = Number(path.dataset.delay || 0);
+        const duration = Number(path.dataset.duration || 900);
+        const easeName = path.dataset.ease || "in-out";
+        strokeTimings.push({
+          path,
+          length,
+          delay,
+          duration,
+          isTextNode: path.nodeName && path.nodeName.toLowerCase() === "text",
+          originalStroke: path.getAttribute("stroke") || window.getComputedStyle(path).stroke,
+          easing: easingMap[easeName] || easeInOutCubic,
+          start: cursor + delay,
+          end: cursor + delay + duration
+        });
+        cursor += delay + duration + pauseAfterStroke;
+      });
+
+      const fillBaseStart = Math.max(cursor - pauseAfterStroke, 0) + finishPause;
+      const pathTailDuration = mode === "touchup" ? 420 : 0;
+      const fillRevealDuration = mode === "wipe"
+        ? wipeFillDuration
+        : mode === "marker" || mode === "highlight"
+          ? markerFillDuration
+          : mode === "stamp" || mode === "sticker" || mode === "comic" || mode === "peel" || mode === "ripple" || mode === "blueprint"
+            ? popFillDuration
+            : fadeFillDuration;
+      const resolvedFillBaseStart = fillBaseStart + pathTailDuration;
+      const totalDuration = resolvedFillBaseStart + Math.max(orderedFills.length - 1, 0) * fillStagger + fillRevealDuration + 120;
+
+      function remapProgress(progress, points) {
+        const clamped = Math.max(0, Math.min(1, progress));
+        for (let index = 0; index < points.length - 1; index += 1) {
+          const from = points[index];
+          const to = points[index + 1];
+          if (clamped <= to[0]) {
+            const span = to[0] - from[0] || 1;
+            const local = (clamped - from[0]) / span;
+            return from[1] + (to[1] - from[1]) * local;
+          }
+        }
+
+        return points[points.length - 1][1];
+      }
+
+      function buildBrushClipPath(progress, seed) {
+        const clamped = Math.max(0.001, Math.min(1, progress));
+        const diagonal = clamped * 199;
+        const baseWidth = 20 + seed * 3;
+        const mainWobble = Math.sin(clamped * 11 + seed * 0.9) * 4.4;
+        const supportWobble = Math.cos(clamped * 17 + seed * 0.4) * 3.4;
+        const returnWobble = Math.sin(clamped * 23 + seed * 1.1) * 2.6;
+
+        const mainFront = diagonal + mainWobble;
+        const supportFront = diagonal - baseWidth * 0.26 + supportWobble;
+        const returnFront = diagonal - baseWidth * 0.72 + returnWobble;
+        const tailFront = diagonal - baseWidth * 1.18;
+
+        const topLead = Math.max(0, Math.min(100, mainFront - 100));
+        const topSupport = Math.max(0, Math.min(100, supportFront - 100));
+        const topReturn = Math.max(0, Math.min(100, returnFront - 100));
+
+        const rightLead = Math.max(0, Math.min(100, mainFront + 4.2));
+        const rightSupport = Math.max(0, Math.min(100, supportFront + 1.8));
+        const rightReturn = Math.max(0, Math.min(100, returnFront));
+        const rightTail = Math.max(0, Math.min(100, tailFront));
+
+        const bottomLead = Math.max(0, Math.min(100, mainFront - baseWidth * 0.06));
+        const bottomSupport = Math.max(0, Math.min(100, supportFront - baseWidth * 0.22));
+        const bottomReturn = Math.max(0, Math.min(100, returnFront - baseWidth * 0.18));
+        const bottomTail = Math.max(0, Math.min(100, tailFront - baseWidth * 0.1));
+
+        const leftLead = Math.max(0, Math.min(100, mainFront - 100 + seed * 2));
+        const leftSupport = Math.max(0, Math.min(100, supportFront - 100 + supportWobble));
+        const leftReturn = Math.max(0, Math.min(100, returnFront - 100 + returnWobble));
+        const leftTail = Math.max(0, Math.min(100, tailFront - 100));
+
+        return [
+          "polygon(",
+          `0% 0%, `,
+          `${topLead.toFixed(2)}% 0%, `,
+          `${topSupport.toFixed(2)}% 8%, `,
+          `${topReturn.toFixed(2)}% 18%, `,
+          `100% ${rightLead.toFixed(2)}%, `,
+          `100% ${rightSupport.toFixed(2)}%, `,
+          `100% ${rightReturn.toFixed(2)}%, `,
+          `100% ${rightTail.toFixed(2)}%, `,
+          `${bottomLead.toFixed(2)}% 100%, `,
+          `${bottomSupport.toFixed(2)}% 92%, `,
+          `${bottomReturn.toFixed(2)}% 96%, `,
+          `${bottomTail.toFixed(2)}% 100%, `,
+          `${leftLead.toFixed(2)}% 90%, `,
+          `${leftSupport.toFixed(2)}% 78%, `,
+          `${leftReturn.toFixed(2)}% 62%, `,
+          `${leftTail.toFixed(2)}% 100%, `,
+          `0% ${Math.max(0, Math.min(100, leftLead)).toFixed(2)}%, `,
+          `0% 34%`,
+          ")"
+        ].join("");
+      }
+
+      function buildMarkerClipPath(progress, seed) {
+        const clamped = Math.max(0.001, Math.min(1, progress));
+        const head = clamped * 104;
+        const bodyWidth = 14 + seed * 1.7;
+        const rows = [0, 12, 24, 38, 54, 70, 86, 100];
+        const rowOffsets = [
+          5 + seed * 0.35,
+          -1 + seed * 0.15,
+          6 - seed * 0.2,
+          1 + seed * 0.2,
+          -3 + seed * 0.12,
+          5 - seed * 0.22,
+          -1 + seed * 0.1
+        ];
+        const points = rows.map((y, index) => {
+          const offset = rowOffsets[index - 1] || 0;
+          const sweep = Math.sin(clamped * (7 + index) + seed * 0.25) * (1.2 + index * 0.1);
+          const overlap = index % 2 === 0 ? bodyWidth * 0.12 : -bodyWidth * 0.04;
+          const x = Math.max(0, Math.min(100, head + offset + sweep + overlap));
+          return `${x.toFixed(2)}% ${y}%`;
+        });
+
+        const tailUpper = Math.max(0, Math.min(100, head - bodyWidth * 1.28));
+        const tailMid = Math.max(0, Math.min(100, head - bodyWidth * 0.92));
+        const tailLower = Math.max(0, Math.min(100, head - bodyWidth * 1.46));
+
+        return [
+          "polygon(",
+          `0% 0%, `,
+          `${points[0]}, `,
+          `${points[1]}, `,
+          `${points[2]}, `,
+          `${points[3]}, `,
+          `${points[4]}, `,
+          `${points[5]}, `,
+          `${points[6]}, `,
+          `${points[7]}, `,
+          `${tailLower.toFixed(2)}% 100%, `,
+          `${tailMid.toFixed(2)}% 76%, `,
+          `${tailUpper.toFixed(2)}% 44%, `,
+          `0% 28%`,
+          ")"
+        ].join("");
+      }
+
+      function buildPeelClipPath(progress, seed) {
+        const clamped = Math.max(0.001, Math.min(1, progress));
+        const fold = (1 - clamped) * (22 + seed * 1.5);
+        const lift = (1 - clamped) * (30 + seed * 2.1);
+        return `polygon(0% 0%, ${Math.max(0, 100 - fold).toFixed(2)}% 0%, 100% ${Math.min(100, lift).toFixed(2)}%, 100% 100%, 0% 100%)`;
+      }
+
+      function revealFillItem(item, progress, seed) {
+        const clampedProgress = Math.max(0, Math.min(1, progress));
+
+        if (item.type === "restore-fill") {
+          item.node.style.fill = mode === "highlight"
+            ? "rgba(245, 231, 84, 0.58)"
+            : mode === "blueprint"
+              ? "rgba(105, 204, 240, 0.22)"
+              : item.fillValue;
+          item.node.style.stroke = "none";
+        } else {
+          item.node.classList.add("is-visible");
+          if (mode === "highlight") {
+            item.node.style.fill = "rgba(245, 231, 84, 0.58)";
+          } else if (mode === "blueprint") {
+            item.node.style.fill = "rgba(105, 204, 240, 0.22)";
+          } else {
+            item.node.style.fill = item.fillValue || "";
+          }
+        }
+
+        item.node.style.opacity = String(Number(item.visibleOpacity || 1) * clampedProgress);
+        item.node.style.visibility = "visible";
+        item.node.style.transition = "none";
+        item.node.style.transformBox = "fill-box";
+        item.node.style.transformOrigin = "center";
+        item.node.style.clipPath = mode === "wipe"
+          ? buildBrushClipPath(clampedProgress, seed)
+          : mode === "marker" || mode === "highlight"
+            ? buildMarkerClipPath(clampedProgress, seed)
+            : mode === "ripple"
+              ? `circle(${(8 + clampedProgress * 92).toFixed(2)}% at 50% 50%)`
+              : mode === "peel"
+                ? buildPeelClipPath(clampedProgress, seed)
+            : "none";
+
+        if (mode === "stamp") {
+          const eased = easeOutBack(clampedProgress);
+          const scale = 1.42 - Math.min(eased, 1.1) * 0.42;
+          item.node.style.transform = `translate(0px, ${((1 - clampedProgress) * 10).toFixed(2)}px) scale(${scale.toFixed(3)})`;
+          item.node.style.filter = `drop-shadow(0 ${Math.max(1, (1 - clampedProgress) * 8).toFixed(2)}px ${Math.max(1, (1 - clampedProgress) * 3).toFixed(2)}px rgba(24, 23, 22, 0.18))`;
+          item.node.style.opacity = String(0.08 + clampedProgress * 0.92);
+        } else if (mode === "sticker") {
+          const eased = easeOutBack(clampedProgress);
+          const offsetX = (1 - clampedProgress) * (seed % 2 === 0 ? 34 : -28);
+          const offsetY = (1 - clampedProgress) * 24;
+          const rotate = (1 - clampedProgress) * (seed % 2 === 0 ? 16 : -13);
+          const scale = 0.58 + Math.min(eased, 1.08) * 0.42;
+          item.node.style.transform = `translate(${offsetX.toFixed(2)}px, ${offsetY.toFixed(2)}px) rotate(${rotate.toFixed(2)}deg) scale(${scale.toFixed(3)})`;
+          item.node.style.filter = `drop-shadow(${((1 - clampedProgress) * 6).toFixed(2)}px ${((1 - clampedProgress) * 8).toFixed(2)}px 8px rgba(24, 23, 22, 0.16))`;
+          item.node.style.opacity = String(0.1 + clampedProgress * 0.9);
+        } else if (mode === "highlight") {
+          item.node.style.transform = `translate(${((1 - clampedProgress) * -6).toFixed(2)}px, 0px) skewX(-7deg)`;
+          item.node.style.opacity = String(0.2 + clampedProgress * 0.42);
+          item.node.style.filter = "none";
+        } else if (mode === "comic") {
+          const eased = easeOutBack(clampedProgress);
+          const scale = 0.46 + Math.min(eased, 1.16) * 0.54;
+          const rotate = (1 - clampedProgress) * (seed % 2 === 0 ? 12 : -11);
+          item.node.style.transform = `translate(0px, ${((1 - clampedProgress) * -14).toFixed(2)}px) rotate(${rotate.toFixed(2)}deg) scale(${scale.toFixed(3)})`;
+          item.node.style.opacity = String(0.08 + clampedProgress * 0.92);
+          item.node.style.filter = `drop-shadow(0 4px 0 rgba(24, 23, 22, ${Math.max(0, 0.24 - clampedProgress * 0.18).toFixed(3)}))`;
+        } else if (mode === "peel") {
+          item.node.style.transform = `translate(${((1 - clampedProgress) * 8).toFixed(2)}px, ${((1 - clampedProgress) * -8).toFixed(2)}px)`;
+          item.node.style.opacity = String(0.24 + clampedProgress * 0.76);
+          item.node.style.filter = `drop-shadow(${((1 - clampedProgress) * 5).toFixed(2)}px ${((1 - clampedProgress) * 4).toFixed(2)}px 6px rgba(24, 23, 22, 0.14))`;
+        } else if (mode === "ripple") {
+          item.node.style.transform = `scale(${(0.92 + clampedProgress * 0.08).toFixed(3)})`;
+          item.node.style.opacity = String(0.12 + clampedProgress * 0.88);
+          item.node.style.filter = "none";
+        } else if (mode === "blueprint") {
+          item.node.style.transform = "translate(0px, 0px) rotate(0deg) scale(1)";
+          item.node.style.opacity = String(0.16 + clampedProgress * 0.52);
+          item.node.style.filter = "none";
+        } else {
+          item.node.style.transform = "translate(0px, 0px) rotate(0deg) scale(1)";
+          item.node.style.filter = "none";
+        }
+      }
+
+      function resetScene() {
+        strokeTimings.forEach((stroke) => {
+          if (stroke.isTextNode) {
+            stroke.path.style.clipPath = "inset(0 100% 0 0)";
+          } else {
+            stroke.path.style.strokeDasharray = stroke.length.toFixed(2);
+            stroke.path.style.strokeDashoffset = stroke.length.toFixed(2);
+          }
+          stroke.path.style.visibility = "visible";
+          stroke.path.style.opacity = "1";
+          stroke.path.style.stroke = stroke.originalStroke || stroke.path.dataset.generatedStrokeColor || stroke.path.getAttribute("stroke") || "";
+        });
+        sketchGhosts.forEach((ghost) => {
+          const ghostLength = ghost.getTotalLength();
+          ghost.style.strokeDasharray = ghostLength.toFixed(2);
+          ghost.style.strokeDashoffset = ghostLength.toFixed(2);
+          ghost.style.opacity = mode === "sketch" ? "0.22" : "0";
+          ghost.style.visibility = "visible";
+        });
+        eraserGhosts.forEach((ghost) => {
+          const ghostLength = ghost.getTotalLength();
+          ghost.style.strokeDasharray = ghostLength.toFixed(2);
+          ghost.style.strokeDashoffset = ghostLength.toFixed(2);
+          ghost.style.opacity = mode === "eraser" ? "0.34" : "0";
+          ghost.style.visibility = "visible";
+        });
+        layeredGhosts.forEach((ghostSet, index) => {
+          const length = strokeTimings[index].length;
+          ghostSet.softClone.style.strokeDasharray = length.toFixed(2);
+          ghostSet.softClone.style.strokeDashoffset = length.toFixed(2);
+          ghostSet.softClone.style.opacity = "0";
+          ghostSet.softClone.style.visibility = "visible";
+
+          ghostSet.midClone.style.strokeDasharray = length.toFixed(2);
+          ghostSet.midClone.style.strokeDashoffset = length.toFixed(2);
+          ghostSet.midClone.style.opacity = "0";
+          ghostSet.midClone.style.visibility = "visible";
+        });
+        touchupGhosts.forEach((segmentSet, index) => {
+          const length = strokeTimings[index].length;
+          segmentSet.forEach((segment) => {
+            const segmentLength = length * segment.size;
+            segment.clone.style.strokeDasharray = `${segmentLength.toFixed(2)} ${length.toFixed(2)}`;
+            segment.clone.style.strokeDashoffset = (-length * segment.start).toFixed(2);
+            segment.clone.style.opacity = "0";
+            segment.clone.style.visibility = "visible";
+          });
+        });
+        chalkGhosts.forEach((ghost) => {
+          const ghostLength = ghost.getTotalLength();
+          ghost.style.strokeDasharray = `${Math.max(6, ghostLength * 0.05).toFixed(2)} ${Math.max(5, ghostLength * 0.028).toFixed(2)}`;
+          ghost.style.strokeDashoffset = ghostLength.toFixed(2);
+          ghost.style.opacity = mode === "chalk" ? "0.22" : "0";
+          ghost.style.visibility = "visible";
+        });
+        hideFills(fills);
+        shapeNodes.forEach((node) => {
+          node.style.opacity = mode === "spotlight" ? String(spotlightOpacity) : "";
+        });
+        orderedFills.forEach((item, index) => {
+          item.node.style.visibility = "visible";
+          item.node.style.transition = "none";
+          if (item.type === "fade") {
+            item.node.style.fill = "";
+          }
+          item.node.style.clipPath = mode === "wipe"
+            ? buildBrushClipPath(0.001, (index % 7) + 1)
+            : mode === "marker" || mode === "highlight"
+              ? buildMarkerClipPath(0.001, (index % 7) + 1)
+              : mode === "ripple"
+                ? "circle(8% at 50% 50%)"
+                : mode === "peel"
+                  ? buildPeelClipPath(0.001, (index % 7) + 1)
+              : "none";
+          item.node.style.transform = "translate(0px, 0px) rotate(0deg) scale(1)";
+          item.node.style.filter = "none";
+        });
+        penNodes.pen.style.opacity = "0";
+        penNodes.glow.style.opacity = "0";
+        penNodes.shadow.style.opacity = "0";
+      }
+
+      function renderAt(timeMs) {
+        const clamped = Math.max(0, Math.min(timeMs, totalDuration));
+        resetScene();
+
+        let activePoint = null;
+
+        strokeTimings.forEach((stroke) => {
+          if (clamped <= stroke.start) {
+            return;
+          }
+
+          const rawProgress = Math.min(Math.max((clamped - stroke.start) / stroke.duration, 0), 1);
+          const strokeIndex = strokeTimings.indexOf(stroke);
+          let effectiveProgress = rawProgress;
+
+          stroke.path.style.opacity = mode === "chalk" ? "0.84" : mode === "blueprint" ? "0.78" : "1";
+          stroke.path.style.strokeDasharray = stroke.length.toFixed(2);
+          if (mode === "blueprint") {
+            stroke.path.style.stroke = "rgba(105, 204, 240, 0.92)";
+          }
+
+          if (mode === "sketch") {
+            const ghost = sketchGhosts[strokeIndex];
+            if (ghost) {
+              const ghostLength = ghost.getTotalLength();
+              const ghostProgress = Math.min(rawProgress / sketchPreviewRatio, 1);
+              const ghostDrawLength = ghostLength * easeLinear(ghostProgress);
+              ghost.style.strokeDashoffset = (ghostLength - ghostDrawLength).toFixed(2);
+              ghost.style.opacity = String(0.05 + (1 - ghostProgress) * 0.17);
+            }
+
+            effectiveProgress = rawProgress <= sketchPreviewRatio
+              ? 0
+              : (rawProgress - sketchPreviewRatio) / (1 - sketchPreviewRatio);
+          }
+
+          if (mode === "eraser") {
+            const ghost = eraserGhosts[strokeIndex];
+            if (ghost) {
+              const ghostLength = ghost.getTotalLength();
+              const ghostProgress = Math.min(rawProgress / 0.56, 1);
+              const ghostDrawLength = ghostLength * ghostProgress;
+              ghost.style.strokeDashoffset = (ghostLength - ghostDrawLength).toFixed(2);
+              ghost.style.opacity = String(Math.max(0, 0.36 - Math.max(0, rawProgress - 0.42) * 0.9));
+            }
+
+            effectiveProgress = rawProgress <= 0.26
+              ? 0
+              : (rawProgress - 0.26) / 0.74;
+          }
+
+          if (mode === "backstroke" && rawProgress > 0.78) {
+            const tail = (rawProgress - 0.78) / 0.22;
+            effectiveProgress = 0.78 + Math.min(1.08, easeOutBack(tail)) * 0.22;
+          }
+
+          if (mode === "corner-slow") {
+            effectiveProgress = remapProgress(rawProgress, [
+              [0, 0],
+              [0.18, 0.14],
+              [0.32, 0.2],
+              [0.54, 0.5],
+              [0.68, 0.58],
+              [0.84, 0.78],
+              [1, 1]
+            ]);
+          }
+
+          if (mode === "multi-stroke") {
+            effectiveProgress = remapProgress(rawProgress, [
+              [0, 0],
+              [0.24, 0.22],
+              [0.34, 0.22],
+              [0.6, 0.58],
+              [0.72, 0.58],
+              [1, 1]
+            ]);
+          }
+
+          if (mode === "chalk") {
+            const ghost = chalkGhosts[strokeIndex];
+            if (ghost) {
+              const ghostLength = ghost.getTotalLength();
+              const ghostProgress = Math.min(rawProgress * 0.94, 1);
+              const ghostDrawLength = ghostLength * ghostProgress;
+              ghost.style.strokeDashoffset = (ghostLength - ghostDrawLength).toFixed(2);
+              ghost.style.opacity = String(0.08 + ghostProgress * 0.18);
+            }
+          }
+
+          if (mode === "layered-pass") {
+            const ghostSet = layeredGhosts[strokeIndex];
+            if (ghostSet) {
+              const softProgress = Math.min(rawProgress / 0.72, 1);
+              const midProgress = rawProgress <= 0.18 ? 0 : Math.min((rawProgress - 0.18) / 0.58, 1);
+
+              ghostSet.softClone.style.strokeDashoffset = (stroke.length - stroke.length * easeLinear(softProgress)).toFixed(2);
+              ghostSet.softClone.style.opacity = String(0.12 + softProgress * 0.22);
+
+              ghostSet.midClone.style.strokeDashoffset = (stroke.length - stroke.length * easeInOutCubic(midProgress)).toFixed(2);
+              ghostSet.midClone.style.opacity = String(0.08 + midProgress * 0.2);
+            }
+
+            effectiveProgress = rawProgress <= 0.34 ? 0 : (rawProgress - 0.34) / 0.66;
+          }
+
+          const eased = stroke.easing(Math.min(effectiveProgress, 1));
+          const drawLength = stroke.length * Math.min(effectiveProgress > 1 ? effectiveProgress : eased, 1.04);
+          if (stroke.isTextNode) {
+            stroke.path.style.clipPath = `inset(0 ${(100 - Math.min(eased, 1) * 100).toFixed(2)}% 0 0)`;
+          } else {
+            stroke.path.style.strokeDashoffset = (stroke.length - drawLength).toFixed(2);
+          }
+          if (mode === "spotlight") {
+            stroke.path.style.opacity = "1";
+          }
+
+          if (effectiveProgress < 1 && effectiveProgress > 0) {
+            if (typeof stroke.path.getPointAtLength === "function") {
+              activePoint = stroke.path.getPointAtLength(Math.min(drawLength, stroke.length));
+            }
+            return;
+          }
+
+          if (effectiveProgress >= 1) {
+            if (typeof stroke.path.getPointAtLength === "function") {
+              activePoint = stroke.path.getPointAtLength(stroke.length);
+            }
+          }
+        });
+
+        if (activePoint && clamped < resolvedFillBaseStart) {
+          setPenPosition(penNodes, activePoint);
+          penNodes.pen.style.opacity = "1";
+          penNodes.glow.style.opacity = "1";
+          penNodes.shadow.style.opacity = "1";
+          if (mode === "spotlight") {
+            penNodes.glow.setAttribute("r", "42");
+            shapeNodes.forEach((node) => {
+              if (node === penNodes.pen || node === penNodes.glow || node === penNodes.shadow) {
+                return;
+              }
+              node.style.opacity = spotlightOpacity;
+            });
+          } else {
+            penNodes.glow.setAttribute("r", "28");
+          }
+        }
+
+        if (clamped >= resolvedFillBaseStart) {
+          penNodes.pen.style.opacity = "0";
+          penNodes.glow.style.opacity = "0";
+          penNodes.shadow.style.opacity = "0";
+          penNodes.glow.setAttribute("r", "28");
+        }
+
+        if (mode === "touchup") {
+          const tailProgress = Math.min(Math.max((clamped - fillBaseStart) / pathTailDuration, 0), 1);
+          touchupGhosts.forEach((segmentSet) => {
+            segmentSet.forEach((segment, segmentIndex) => {
+              const start = segmentIndex * 0.24;
+              const local = Math.min(Math.max((tailProgress - start) / 0.28, 0), 1);
+              segment.clone.style.opacity = local > 0 ? String(0.1 + easeOutQuart(local) * 0.78) : "0";
+            });
+          });
+        }
+
+        if (mode === "draw" || mode === "draw-fill" || mode === "wipe" || mode === "sketch" || mode === "marker" || mode === "chalk" || mode === "stamp" || mode === "sticker" || mode === "highlight" || mode === "backstroke" || mode === "eraser" || mode === "spotlight" || mode === "blueprint" || mode === "comic" || mode === "peel" || mode === "ripple" || mode === "corner-slow" || mode === "layered-pass" || mode === "touchup" || mode === "multi-stroke") {
+          orderedFills.forEach((item, index) => {
+            const fillStart = resolvedFillBaseStart + index * fillStagger;
+            if (clamped < fillStart) {
+              return;
+            }
+
+            if (mode === "wipe") {
+              const progress = Math.min(Math.max((clamped - fillStart) / wipeFillDuration, 0), 1);
+              revealFillItem(item, easeOutQuart(progress), (index % 7) + 1);
+              item.node.style.opacity = String(0.42 + easeOutQuart(progress) * 0.58);
+              penNodes.pen.style.opacity = "0";
+              penNodes.glow.style.opacity = "0";
+              penNodes.shadow.style.opacity = "0";
+              if (progress >= 1) {
+                item.node.style.clipPath = "none";
+                item.node.style.opacity = item.visibleOpacity;
+              }
+              return;
+            }
+
+            if (mode === "marker" || mode === "highlight") {
+              const progress = Math.min(Math.max((clamped - fillStart) / markerFillDuration, 0), 1);
+              const eased = easeOutQuart(progress);
+              revealFillItem(item, eased, (index % 7) + 1);
+              item.node.style.opacity = mode === "highlight"
+                ? String(0.38 + eased * 0.28)
+                : String(0.74 + eased * 0.26);
+              if (progress >= 1) {
+                item.node.style.clipPath = "none";
+                item.node.style.opacity = item.visibleOpacity;
+                if (mode === "highlight") {
+                  item.node.style.opacity = "0.58";
+                }
+              }
+              return;
+            }
+
+            if (mode === "stamp" || mode === "sticker") {
+              const progress = Math.min(Math.max((clamped - fillStart) / popFillDuration, 0), 1);
+              revealFillItem(item, progress, (index % 7) + 1);
+              if (progress >= 1) {
+                item.node.style.opacity = item.visibleOpacity;
+                item.node.style.transform = "translate(0px, 0px) rotate(0deg) scale(1)";
+              }
+              return;
+            }
+
+            if (mode === "comic" || mode === "peel" || mode === "ripple" || mode === "blueprint") {
+              const progress = Math.min(Math.max((clamped - fillStart) / popFillDuration, 0), 1);
+              revealFillItem(item, mode === "blueprint" ? easeLinear(progress) : progress, (index % 7) + 1);
+              if (progress >= 1) {
+                item.node.style.opacity = mode === "blueprint" ? "0.68" : item.visibleOpacity;
+                item.node.style.clipPath = "none";
+                item.node.style.transform = "translate(0px, 0px) rotate(0deg) scale(1)";
+                item.node.style.filter = "none";
+              }
+              return;
+            }
+
+            const progress = Math.min(Math.max((clamped - fillStart) / fadeFillDuration, 0), 1);
+            revealFillItem(item, easeOutQuart(progress), (index % 7) + 1);
+            if (mode === "spotlight") {
+              item.node.style.opacity = item.visibleOpacity;
+            }
+          });
+        }
+
+        return clamped;
+      }
+
+      resetScene();
+
+      return {
+        totalDuration,
+        renderAt
+      };
+    }
+
+    function annotateImportedSvg(svg) {
+      const shapes = collectShapeNodes(svg);
+      let drawableCount = 0;
+
+      shapes.forEach((node, index) => {
+        const computed = window.getComputedStyle(node);
+        const strokeValue = node.getAttribute("stroke") || computed.stroke;
+        const fillValue = node.getAttribute("fill") || computed.fill;
+        const hasStroke = strokeValue && strokeValue !== "none" && strokeValue !== "transparent";
+        const hasFill = fillValue && fillValue !== "none" && fillValue !== "transparent";
+
+        if (!hasStroke && !hasFill) {
+          return;
+        }
+
+        if (!hasStroke && hasFill) {
+          const fillClone = node.cloneNode(false);
+          fillClone.classList.add("fill-reveal");
+          fillClone.removeAttribute("data-draw");
+          fillClone.setAttribute("data-fill", "");
+          fillClone.dataset.fillOrder = String(1000 + index);
+          fillClone.dataset.targetOpacity = computed.opacity || "1";
+          fillClone.setAttribute("fill", fillValue);
+          fillClone.style.fill = fillValue;
+          fillClone.style.stroke = "none";
+          fillClone.style.opacity = "0";
+          fillClone.style.pointerEvents = "none";
+          fillClone.style.visibility = "visible";
+          node.parentNode.insertBefore(fillClone, node);
+
+          node.dataset.generatedStroke = "true";
+          node.dataset.generatedStrokeColor = fillValue;
+          node.dataset.skipFillRestore = "true";
+          node.style.fill = "none";
+          node.style.stroke = fillValue;
+          node.style.strokeWidth = estimateStrokeWidth(node);
+          node.style.strokeLinecap = node.getAttribute("stroke-linecap") || computed.strokeLinecap || "round";
+          node.style.strokeLinejoin = node.getAttribute("stroke-linejoin") || computed.strokeLinejoin || "round";
+          node.style.vectorEffect = "non-scaling-stroke";
+        }
+
+        node.setAttribute("data-draw", "");
+        if (!node.dataset.duration) {
+          node.dataset.duration = String(320 + Math.min(Math.round(node.getTotalLength() * 2.2), 1500));
+        }
+        if (!node.dataset.ease) {
+          node.dataset.ease = "in-out";
+        }
+        if (!node.dataset.fillOrder) {
+          node.dataset.fillOrder = String(1000 + index);
+        }
+
+        drawableCount += 1;
+      });
+
+      return drawableCount;
+    }
+
+    function parseSvgMarkup(text) {
+      const parser = new DOMParser();
+      const doc = parser.parseFromString(text, "image/svg+xml");
+      const svg = doc.documentElement?.nodeName?.toLowerCase() === "svg"
+        ? doc.documentElement
+        : doc.querySelector("svg");
+
+      if (!svg || svg.nodeName.toLowerCase() !== "svg") {
+        throw new Error("文件里没有可用的 svg 根节点");
+      }
+
+      if (doc.querySelector("parsererror")) {
+        throw new Error("SVG 解析失败，请检查文件内容");
+      }
+
+      svg.querySelectorAll("script, foreignObject").forEach((node) => node.remove());
+      svg.classList.add("imported-artwork");
+
+      if (!svg.getAttribute("viewBox")) {
+        const width = Number(svg.getAttribute("width")) || 760;
+        const height = Number(svg.getAttribute("height")) || 760;
+        svg.setAttribute("viewBox", `0 0 ${width} ${height}`);
+      }
+
+      return document.importNode(svg, true);
+    }
+
+    function createSvgFromMarkup(text) {
+      const template = document.createElement("template");
+      template.innerHTML = String(text || "").trim();
+      const svg = template.content.querySelector("svg");
+
+      if (!svg) {
+        throw new Error("文件里没有可用的 svg 根节点");
+      }
+
+      const node = svg.cloneNode(true);
+      node.classList.add("imported-artwork");
+
+      if (!node.getAttribute("viewBox")) {
+        const width = Number(node.getAttribute("width")) || 760;
+        const height = Number(node.getAttribute("height")) || 760;
+        node.setAttribute("viewBox", `0 0 ${width} ${height}`);
+      }
+
+      return node;
+    }
+
+    function escapeHtml(text) {
+      return String(text).replace(/[&<>"]/g, (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;" }[char]));
+    }
+
+    function measureTextLayout(lines, fontSize, letterSpacing) {
+      const canvas = document.createElement("canvas");
+      const context = canvas.getContext("2d");
+      context.font = `700 ${fontSize}px "Times New Roman"`;
+
+      return lines.map((line) => {
+        const chars = [...line];
+        const widths = chars.map((char) => context.measureText(char).width || fontSize * 0.56);
+        const totalWidth = widths.reduce((sum, width) => sum + width, 0) + Math.max(0, chars.length - 1) * letterSpacing;
+        return { chars, widths, totalWidth };
+      });
+    }
+
+    function buildTextSvgMarkup(text) {
+      const normalized = String(text || "").trim();
+      if (!normalized) {
+        throw new Error("请先输入文字");
+      }
+
+      const lines = normalized.split(/\n+/).slice(0, 4);
+      const fontSize = lines.length > 2 ? 132 : 164;
+      const lineGap = fontSize * 1.18;
+      const topPadding = 170;
+      const letterSpacing = 6;
+      const measuredLines = measureTextLayout(lines, fontSize, letterSpacing);
+      const widestLine = measuredLines.reduce((max, line) => Math.max(max, line.totalWidth), 0);
+      const viewWidth = Math.max(1120, Math.ceil(widestLine + 220));
+      const viewHeight = Math.max(760, Math.ceil(topPadding + (lines.length - 1) * lineGap + 180));
+      const centeredText = measuredLines.map((line, lineIndex) => {
+        const y = Math.round(topPadding + lineIndex * lineGap);
+        let cursorX = Math.round((viewWidth - line.totalWidth) / 2);
+        return line.chars.map((char, charIndex) => {
+          const width = line.widths[charIndex];
+          const order = lineIndex * 100 + charIndex;
+          const duration = 420 + Math.min(width * 2.6, 380);
+          const x = cursorX;
+          cursorX += width + letterSpacing;
+          return `
+            <text
+              data-draw
+              x="${x}"
+              y="${y}"
+              font-family="'Times New Roman', Georgia, serif"
+              font-size="${fontSize}"
+              font-weight="700"
+              fill="none"
+              stroke="#181716"
+              stroke-width="8"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              paint-order="stroke fill"
+              data-duration="${Math.round(duration)}"
+              data-ease="in-out"
+            >${escapeHtml(char)}</text>
+            <text
+              data-fill
+              data-fill-order="${order}"
+              x="${x}"
+              y="${y}"
+              font-family="'Times New Roman', Georgia, serif"
+              font-size="${fontSize}"
+              font-weight="700"
+              fill="#181716"
+              stroke="none"
+            >${escapeHtml(char)}</text>
+          `;
+        }).join("");
+      }).join("");
+
+      return `
+        <svg viewBox="0 0 ${viewWidth} ${viewHeight}" xmlns="http://www.w3.org/2000/svg">
+          ${centeredText}
+        </svg>
+      `;
+    }
+
+    const TEMPLATE_LIBRARY = {
+      star: {
+        label: "五角星",
+        svg: `
+          <svg viewBox="0 0 760 760" xmlns="http://www.w3.org/2000/svg">
+            <path d="M380 102 L446 254 L612 274 L487 390 L520 560 L380 474 L240 560 L273 390 L148 274 L314 254 Z" fill="#f0b24a" stroke="#181716" stroke-width="18" stroke-linejoin="round"/>
+          </svg>
+        `
+      },
+      heart: {
+        label: "爱心",
+        svg: `
+          <svg viewBox="0 0 760 760" xmlns="http://www.w3.org/2000/svg">
+            <path d="M380 620 C 330 570 150 442 150 286 C 150 198 216 136 300 136 C 352 136 392 164 380 212 C 368 164 408 136 460 136 C 544 136 610 198 610 286 C 610 442 430 570 380 620 Z" fill="#cb5f2b" stroke="#181716" stroke-width="17" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        `
+      },
+      house: {
+        label: "房子",
+        svg: `
+          <svg viewBox="0 0 760 760" xmlns="http://www.w3.org/2000/svg">
+            <path d="M162 330 L380 156 L598 330" fill="none" stroke="#181716" stroke-width="18" stroke-linecap="round" stroke-linejoin="round"/>
+            <rect x="218" y="322" width="324" height="252" rx="18" fill="#f0b24a" stroke="#181716" stroke-width="18"/>
+            <rect x="332" y="418" width="96" height="156" rx="10" fill="#204e57" stroke="#181716" stroke-width="14"/>
+          </svg>
+        `
+      },
+      cloud: {
+        label: "云朵",
+        svg: `
+          <svg viewBox="0 0 760 760" xmlns="http://www.w3.org/2000/svg">
+            <path d="M236 528 H518 C584 528 632 480 632 420 C632 364 590 320 532 316 C514 252 462 208 392 208 C314 208 256 262 246 336 C186 344 138 390 138 450 C138 494 176 528 236 528 Z" fill="#dde9ef" stroke="#181716" stroke-width="18" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        `
+      },
+      speech: {
+        label: "对话框",
+        svg: `
+          <svg viewBox="0 0 760 760" xmlns="http://www.w3.org/2000/svg">
+            <path d="M182 196 H578 C620 196 654 230 654 272 V432 C654 474 620 508 578 508 H360 L264 590 L286 508 H182 C140 508 106 474 106 432 V272 C106 230 140 196 182 196 Z" fill="#f7f1e6" stroke="#181716" stroke-width="18" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        `
+      },
+      arrow: {
+        label: "箭头",
+        svg: `
+          <svg viewBox="0 0 760 760" xmlns="http://www.w3.org/2000/svg">
+            <path d="M150 382 H520" fill="none" stroke="#181716" stroke-width="20" stroke-linecap="round"/>
+            <path d="M430 286 L530 382 L430 478" fill="none" stroke="#181716" stroke-width="20" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        `
+      },
+      bulb: {
+        label: "灯泡",
+        svg: `
+          <svg viewBox="0 0 760 760" xmlns="http://www.w3.org/2000/svg">
+            <path d="M380 118 C274 118 194 198 194 300 C194 374 238 432 286 472 C312 494 330 520 336 562 H424 C430 520 448 494 474 472 C522 432 566 374 566 300 C566 198 486 118 380 118 Z" fill="#f0b24a" stroke="#181716" stroke-width="18" stroke-linecap="round" stroke-linejoin="round"/>
+            <path d="M330 590 H430" fill="none" stroke="#181716" stroke-width="16" stroke-linecap="round"/>
+            <path d="M342 632 H418" fill="none" stroke="#181716" stroke-width="16" stroke-linecap="round"/>
+          </svg>
+        `
+      },
+      check: {
+        label: "勾选",
+        svg: `
+          <svg viewBox="0 0 760 760" xmlns="http://www.w3.org/2000/svg">
+            <path d="M172 392 L314 534 L592 256" fill="none" stroke="#204e57" stroke-width="24" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        `
+      },
+      leaf: {
+        label: "叶子",
+        svg: `
+          <svg viewBox="0 0 760 760" xmlns="http://www.w3.org/2000/svg">
+            <path d="M602 172 C514 178 412 202 318 296 C244 370 212 468 232 552 C316 572 414 540 490 466 C584 372 608 264 602 172 Z" fill="#82b88a" stroke="#181716" stroke-width="18" stroke-linecap="round" stroke-linejoin="round"/>
+            <path d="M286 500 C336 444 394 388 520 246" fill="none" stroke="#181716" stroke-width="14" stroke-linecap="round"/>
+          </svg>
+        `
+      },
+      fish: {
+        label: "小鱼",
+        svg: `
+          <svg viewBox="0 0 760 760" xmlns="http://www.w3.org/2000/svg">
+            <path d="M172 380 C250 276 410 250 534 308 L618 242 L598 362 L658 380 L598 398 L618 518 L534 452 C410 510 250 484 172 380 Z" fill="#69ccf0" stroke="#181716" stroke-width="18" stroke-linecap="round" stroke-linejoin="round"/>
+            <circle cx="292" cy="350" r="12" fill="#181716"/>
+          </svg>
+        `
+      },
+      sun: {
+        label: "太阳",
+        svg: `
+          <svg viewBox="0 0 760 760" xmlns="http://www.w3.org/2000/svg">
+            <circle cx="380" cy="380" r="118" fill="#f0b24a" stroke="#181716" stroke-width="18"/>
+            <path d="M380 126 V70 M380 690 V634 M126 380 H70 M690 380 H634 M204 204 L164 164 M556 556 L596 596 M556 204 L596 164 M204 556 L164 596" fill="none" stroke="#181716" stroke-width="16" stroke-linecap="round"/>
+          </svg>
+        `
+      },
+      moon: {
+        label: "月亮",
+        svg: `
+          <svg viewBox="0 0 760 760" xmlns="http://www.w3.org/2000/svg">
+            <path d="M470 146 C350 174 262 282 262 414 C262 526 326 616 432 652 C328 672 198 590 160 468 C118 334 192 194 326 146 C374 128 424 126 470 146 Z" fill="#f0b24a" stroke="#181716" stroke-width="18" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        `
+      },
+      tree: {
+        label: "树",
+        svg: `
+          <svg viewBox="0 0 760 760" xmlns="http://www.w3.org/2000/svg">
+            <path d="M380 132 C316 132 262 180 246 244 C186 252 142 298 142 356 C142 424 198 470 274 470 H486 C566 470 618 422 618 352 C618 294 576 250 514 242 C496 180 442 132 380 132 Z" fill="#82b88a" stroke="#181716" stroke-width="18" stroke-linecap="round" stroke-linejoin="round"/>
+            <rect x="344" y="470" width="72" height="164" rx="12" fill="#b77c4e" stroke="#181716" stroke-width="16"/>
+          </svg>
+        `
+      },
+      flower: {
+        label: "花朵",
+        svg: `
+          <svg viewBox="0 0 760 760" xmlns="http://www.w3.org/2000/svg">
+            <circle cx="380" cy="380" r="56" fill="#f0b24a" stroke="#181716" stroke-width="16"/>
+            <circle cx="380" cy="262" r="72" fill="#f39ab1" stroke="#181716" stroke-width="16"/>
+            <circle cx="498" cy="380" r="72" fill="#f39ab1" stroke="#181716" stroke-width="16"/>
+            <circle cx="380" cy="498" r="72" fill="#f39ab1" stroke="#181716" stroke-width="16"/>
+            <circle cx="262" cy="380" r="72" fill="#f39ab1" stroke="#181716" stroke-width="16"/>
+            <path d="M380 554 V652" fill="none" stroke="#181716" stroke-width="14" stroke-linecap="round"/>
+          </svg>
+        `
+      },
+      balloon: {
+        label: "气球",
+        svg: `
+          <svg viewBox="0 0 760 760" xmlns="http://www.w3.org/2000/svg">
+            <path d="M380 138 C286 138 214 216 214 314 C214 430 308 504 380 560 C452 504 546 430 546 314 C546 216 474 138 380 138 Z" fill="#f39ab1" stroke="#181716" stroke-width="18" stroke-linecap="round" stroke-linejoin="round"/>
+            <path d="M380 562 L362 604 L396 604 Z" fill="#f39ab1" stroke="#181716" stroke-width="14" stroke-linejoin="round"/>
+            <path d="M380 604 C360 628 404 652 382 686" fill="none" stroke="#181716" stroke-width="12" stroke-linecap="round"/>
+          </svg>
+        `
+      },
+      crown: {
+        label: "王冠",
+        svg: `
+          <svg viewBox="0 0 760 760" xmlns="http://www.w3.org/2000/svg">
+            <path d="M150 252 L256 438 L380 244 L504 438 L610 252 L566 560 H194 Z" fill="#f0b24a" stroke="#181716" stroke-width="18" stroke-linejoin="round"/>
+            <circle cx="150" cy="252" r="18" fill="#cb5f2b" stroke="#181716" stroke-width="10"/>
+            <circle cx="380" cy="244" r="18" fill="#cb5f2b" stroke="#181716" stroke-width="10"/>
+            <circle cx="610" cy="252" r="18" fill="#cb5f2b" stroke="#181716" stroke-width="10"/>
+          </svg>
+        `
+      },
+      diamond: {
+        label: "钻石",
+        svg: `
+          <svg viewBox="0 0 760 760" xmlns="http://www.w3.org/2000/svg">
+            <path d="M228 262 H532 L612 356 L380 614 L148 356 Z" fill="#69ccf0" stroke="#181716" stroke-width="18" stroke-linejoin="round"/>
+            <path d="M304 262 L380 614 L456 262 M228 262 L380 356 L532 262" fill="none" stroke="#181716" stroke-width="12" stroke-linejoin="round"/>
+          </svg>
+        `
+      },
+      mountain: {
+        label: "山峰",
+        svg: `
+          <svg viewBox="0 0 760 760" xmlns="http://www.w3.org/2000/svg">
+            <path d="M118 566 L276 314 L380 470 L498 270 L642 566 Z" fill="#82b88a" stroke="#181716" stroke-width="18" stroke-linejoin="round"/>
+            <path d="M330 394 L380 470 L434 394" fill="#f7f1e6" stroke="#181716" stroke-width="12" stroke-linejoin="round"/>
+          </svg>
+        `
+      },
+      smile: {
+        label: "笑脸",
+        svg: `
+          <svg viewBox="0 0 760 760" xmlns="http://www.w3.org/2000/svg">
+            <circle cx="380" cy="380" r="220" fill="#f0b24a" stroke="#181716" stroke-width="18"/>
+            <circle cx="308" cy="324" r="20" fill="#181716"/>
+            <circle cx="452" cy="324" r="20" fill="#181716"/>
+            <path d="M282 430 C318 486 442 486 478 430" fill="none" stroke="#181716" stroke-width="18" stroke-linecap="round"/>
+          </svg>
+        `
+      },
+      lock: {
+        label: "锁",
+        svg: `
+          <svg viewBox="0 0 760 760" xmlns="http://www.w3.org/2000/svg">
+            <rect x="214" y="338" width="332" height="252" rx="28" fill="#f0b24a" stroke="#181716" stroke-width="18"/>
+            <path d="M284 338 V266 C284 212 328 168 382 168 C436 168 480 212 480 266 V338" fill="none" stroke="#181716" stroke-width="18" stroke-linecap="round"/>
+            <circle cx="380" cy="444" r="24" fill="#181716"/>
+            <path d="M380 468 V522" fill="none" stroke="#181716" stroke-width="14" stroke-linecap="round"/>
+          </svg>
+        `
+      },
+      key: {
+        label: "钥匙",
+        svg: `
+          <svg viewBox="0 0 760 760" xmlns="http://www.w3.org/2000/svg">
+            <circle cx="250" cy="380" r="92" fill="#f0b24a" stroke="#181716" stroke-width="18"/>
+            <circle cx="250" cy="380" r="36" fill="#f7f1e6" stroke="#181716" stroke-width="14"/>
+            <path d="M342 380 H590 V336 H544 V424 H498 V380 H342" fill="none" stroke="#181716" stroke-width="18" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        `
+      },
+      phone: {
+        label: "手机",
+        svg: `
+          <svg viewBox="0 0 760 760" xmlns="http://www.w3.org/2000/svg">
+            <rect x="252" y="118" width="256" height="524" rx="36" fill="#dde9ef" stroke="#181716" stroke-width="18"/>
+            <rect x="286" y="182" width="188" height="344" rx="12" fill="#f7f1e6" stroke="#181716" stroke-width="10"/>
+            <circle cx="380" cy="578" r="18" fill="#181716"/>
+          </svg>
+        `
+      },
+      camera: {
+        label: "相机",
+        svg: `
+          <svg viewBox="0 0 760 760" xmlns="http://www.w3.org/2000/svg">
+            <path d="M198 262 H292 L326 206 H434 L468 262 H562 C604 262 638 296 638 338 V506 C638 548 604 582 562 582 H198 C156 582 122 548 122 506 V338 C122 296 156 262 198 262 Z" fill="#dde9ef" stroke="#181716" stroke-width="18" stroke-linejoin="round"/>
+            <circle cx="380" cy="422" r="96" fill="#f7f1e6" stroke="#181716" stroke-width="18"/>
+            <circle cx="380" cy="422" r="42" fill="#69ccf0" stroke="#181716" stroke-width="12"/>
+          </svg>
+        `
+      },
+      book: {
+        label: "书本",
+        svg: `
+          <svg viewBox="0 0 760 760" xmlns="http://www.w3.org/2000/svg">
+            <path d="M164 182 H356 C398 182 432 216 432 258 V590 H226 C192 590 164 562 164 528 Z" fill="#f7f1e6" stroke="#181716" stroke-width="18" stroke-linejoin="round"/>
+            <path d="M596 182 H404 C362 182 328 216 328 258 V590 H534 C568 590 596 562 596 528 Z" fill="#dde9ef" stroke="#181716" stroke-width="18" stroke-linejoin="round"/>
+          </svg>
+        `
+      },
+      cup: {
+        label: "杯子",
+        svg: `
+          <svg viewBox="0 0 760 760" xmlns="http://www.w3.org/2000/svg">
+            <path d="M224 214 H488 V394 C488 486 438 560 356 560 C274 560 224 486 224 394 Z" fill="#f7f1e6" stroke="#181716" stroke-width="18" stroke-linejoin="round"/>
+            <path d="M488 248 H548 C590 248 622 282 622 322 C622 364 590 398 548 398 H488" fill="none" stroke="#181716" stroke-width="18" stroke-linecap="round"/>
+            <path d="M206 596 H506" fill="none" stroke="#181716" stroke-width="16" stroke-linecap="round"/>
+          </svg>
+        `
+      },
+      clock: {
+        label: "时钟",
+        svg: `
+          <svg viewBox="0 0 760 760" xmlns="http://www.w3.org/2000/svg">
+            <circle cx="380" cy="380" r="224" fill="#f7f1e6" stroke="#181716" stroke-width="18"/>
+            <path d="M380 252 V388 L472 442" fill="none" stroke="#181716" stroke-width="18" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        `
+      },
+      rocket: {
+        label: "火箭",
+        svg: `
+          <svg viewBox="0 0 760 760" xmlns="http://www.w3.org/2000/svg">
+            <path d="M456 148 C516 174 580 238 612 332 C548 350 492 396 446 442 C400 488 354 544 332 612 C238 580 174 516 148 456 C212 428 270 384 316 338 C362 292 408 234 456 148 Z" fill="#dde9ef" stroke="#181716" stroke-width="18" stroke-linejoin="round"/>
+            <circle cx="446" cy="314" r="40" fill="#69ccf0" stroke="#181716" stroke-width="12"/>
+            <path d="M236 524 L178 582 M178 524 L236 582" fill="none" stroke="#cb5f2b" stroke-width="14" stroke-linecap="round"/>
+          </svg>
+        `
+      },
+      plane: {
+        label: "飞机",
+        svg: `
+          <svg viewBox="0 0 760 760" xmlns="http://www.w3.org/2000/svg">
+            <path d="M118 404 L642 250 L470 404 L642 486 L598 548 L430 444 L342 620 L290 602 L336 430 L118 404 Z" fill="#dde9ef" stroke="#181716" stroke-width="18" stroke-linejoin="round"/>
+          </svg>
+        `
+      },
+      apple: {
+        label: "苹果",
+        svg: `
+          <svg viewBox="0 0 760 760" xmlns="http://www.w3.org/2000/svg">
+            <path d="M470 158 C444 156 410 170 388 198 C364 170 330 156 294 158 C212 164 160 236 160 324 C160 444 236 600 356 600 C376 600 396 590 410 578 C424 590 444 600 464 600 C584 600 660 444 660 324 C660 236 608 164 526 158 C504 156 486 160 470 158 Z" fill="#cb5f2b" stroke="#181716" stroke-width="18" stroke-linejoin="round"/>
+            <path d="M396 192 C410 152 446 126 492 126" fill="none" stroke="#181716" stroke-width="14" stroke-linecap="round"/>
+            <path d="M392 156 C362 144 330 150 306 176" fill="#82b88a" stroke="#181716" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        `
+      },
+      gift: {
+        label: "礼物盒",
+        svg: `
+          <svg viewBox="0 0 760 760" xmlns="http://www.w3.org/2000/svg">
+            <rect x="166" y="286" width="428" height="306" rx="22" fill="#f0b24a" stroke="#181716" stroke-width="18"/>
+            <rect x="146" y="236" width="468" height="92" rx="20" fill="#cb5f2b" stroke="#181716" stroke-width="18"/>
+            <path d="M380 236 V592 M166 380 H594" fill="none" stroke="#181716" stroke-width="18"/>
+            <path d="M380 236 C336 160 230 184 244 252 C254 302 330 296 380 236 Z" fill="#f39ab1" stroke="#181716" stroke-width="12" stroke-linejoin="round"/>
+            <path d="M380 236 C424 160 530 184 516 252 C506 302 430 296 380 236 Z" fill="#f39ab1" stroke="#181716" stroke-width="12" stroke-linejoin="round"/>
+          </svg>
+        `
+      },
+      umbrella: {
+        label: "雨伞",
+        svg: `
+          <svg viewBox="0 0 760 760" xmlns="http://www.w3.org/2000/svg">
+            <path d="M160 344 C206 206 320 138 380 138 C440 138 554 206 600 344 Z" fill="#69ccf0" stroke="#181716" stroke-width="18" stroke-linejoin="round"/>
+            <path d="M380 344 V548 C380 594 414 620 446 620 C478 620 498 598 500 566" fill="none" stroke="#181716" stroke-width="16" stroke-linecap="round"/>
+          </svg>
+        `
+      },
+      lightning: {
+        label: "闪电",
+        svg: `
+          <svg viewBox="0 0 760 760" xmlns="http://www.w3.org/2000/svg">
+            <path d="M430 98 L216 396 H366 L318 662 L544 330 H392 Z" fill="#f0b24a" stroke="#181716" stroke-width="18" stroke-linejoin="round"/>
+          </svg>
+        `
+      },
+      wave: {
+        label: "波浪",
+        svg: `
+          <svg viewBox="0 0 760 760" xmlns="http://www.w3.org/2000/svg">
+            <path d="M112 432 C176 364 240 364 304 432 C368 500 432 500 496 432 C560 364 624 364 648 398" fill="none" stroke="#69ccf0" stroke-width="22" stroke-linecap="round"/>
+          </svg>
+        `
+      },
+      target: {
+        label: "靶心",
+        svg: `
+          <svg viewBox="0 0 760 760" xmlns="http://www.w3.org/2000/svg">
+            <circle cx="380" cy="380" r="210" fill="#f7f1e6" stroke="#181716" stroke-width="18"/>
+            <circle cx="380" cy="380" r="138" fill="#cb5f2b" stroke="#181716" stroke-width="16"/>
+            <circle cx="380" cy="380" r="68" fill="#f0b24a" stroke="#181716" stroke-width="14"/>
+          </svg>
+        `
+      },
+      circle: { label: "圆形", svg: `<svg viewBox="0 0 760 760" xmlns="http://www.w3.org/2000/svg"><circle cx="380" cy="380" r="220" fill="#dde9ef" stroke="#181716" stroke-width="18"/></svg>` },
+      square: { label: "正方形", svg: `<svg viewBox="0 0 760 760" xmlns="http://www.w3.org/2000/svg"><rect x="180" y="180" width="400" height="400" fill="#f7f1e6" stroke="#181716" stroke-width="18"/></svg>` },
+      triangle: { label: "三角形", svg: `<svg viewBox="0 0 760 760" xmlns="http://www.w3.org/2000/svg"><path d="M380 146 L612 594 H148 Z" fill="#f0b24a" stroke="#181716" stroke-width="18" stroke-linejoin="round"/></svg>` },
+      rectangle: { label: "长方形", svg: `<svg viewBox="0 0 760 760" xmlns="http://www.w3.org/2000/svg"><rect x="130" y="240" width="500" height="280" rx="12" fill="#dde9ef" stroke="#181716" stroke-width="18"/></svg>` },
+      oval: { label: "椭圆", svg: `<svg viewBox="0 0 760 760" xmlns="http://www.w3.org/2000/svg"><ellipse cx="380" cy="380" rx="260" ry="178" fill="#f7f1e6" stroke="#181716" stroke-width="18"/></svg>` },
+      pentagon: { label: "五边形", svg: `<svg viewBox="0 0 760 760" xmlns="http://www.w3.org/2000/svg"><path d="M380 136 L594 292 L512 556 H248 L166 292 Z" fill="#f0b24a" stroke="#181716" stroke-width="18" stroke-linejoin="round"/></svg>` },
+      hexagon: { label: "六边形", svg: `<svg viewBox="0 0 760 760" xmlns="http://www.w3.org/2000/svg"><path d="M250 160 H510 L640 380 L510 600 H250 L120 380 Z" fill="#dde9ef" stroke="#181716" stroke-width="18" stroke-linejoin="round"/></svg>` },
+      octagon: { label: "八边形", svg: `<svg viewBox="0 0 760 760" xmlns="http://www.w3.org/2000/svg"><path d="M264 132 H496 L628 264 V496 L496 628 H264 L132 496 V264 Z" fill="#f7f1e6" stroke="#181716" stroke-width="18" stroke-linejoin="round"/></svg>` },
+      plus: { label: "加号", svg: `<svg viewBox="0 0 760 760" xmlns="http://www.w3.org/2000/svg"><path d="M380 170 V590 M170 380 H590" fill="none" stroke="#181716" stroke-width="28" stroke-linecap="round"/></svg>` },
+      minus: { label: "减号", svg: `<svg viewBox="0 0 760 760" xmlns="http://www.w3.org/2000/svg"><path d="M170 380 H590" fill="none" stroke="#181716" stroke-width="28" stroke-linecap="round"/></svg>` },
+      cross: { label: "叉号", svg: `<svg viewBox="0 0 760 760" xmlns="http://www.w3.org/2000/svg"><path d="M210 210 L550 550 M550 210 L210 550" fill="none" stroke="#181716" stroke-width="28" stroke-linecap="round"/></svg>` },
+      divide: { label: "除号", svg: `<svg viewBox="0 0 760 760" xmlns="http://www.w3.org/2000/svg"><circle cx="380" cy="240" r="20" fill="#181716"/><path d="M180 380 H580" fill="none" stroke="#181716" stroke-width="24" stroke-linecap="round"/><circle cx="380" cy="520" r="20" fill="#181716"/></svg>` },
+      question: { label: "问号", svg: `<svg viewBox="0 0 760 760" xmlns="http://www.w3.org/2000/svg"><path d="M306 268 C306 214 348 176 408 176 C464 176 506 208 506 258 C506 302 480 324 442 350 C410 372 398 390 398 432" fill="none" stroke="#181716" stroke-width="22" stroke-linecap="round"/><circle cx="392" cy="528" r="18" fill="#181716"/></svg>` },
+      exclamation: { label: "感叹号", svg: `<svg viewBox="0 0 760 760" xmlns="http://www.w3.org/2000/svg"><path d="M380 166 V470" fill="none" stroke="#181716" stroke-width="26" stroke-linecap="round"/><circle cx="380" cy="560" r="20" fill="#181716"/></svg>` },
+      hashtag: { label: "井号", svg: `<svg viewBox="0 0 760 760" xmlns="http://www.w3.org/2000/svg"><path d="M286 166 L246 594 M470 166 L430 594 M178 286 H566 M154 470 H542" fill="none" stroke="#181716" stroke-width="22" stroke-linecap="round"/></svg>` },
+      infinity: { label: "无限符号", svg: `<svg viewBox="0 0 760 760" xmlns="http://www.w3.org/2000/svg"><path d="M178 394 C178 322 232 276 300 276 C386 276 420 484 506 484 C564 484 612 442 612 374 C612 306 564 264 506 264 C420 264 386 472 300 472 C232 472 178 426 178 394 Z" fill="none" stroke="#181716" stroke-width="20" stroke-linecap="round"/></svg>` },
+      spiral: { label: "螺旋", svg: `<svg viewBox="0 0 760 760" xmlns="http://www.w3.org/2000/svg"><path d="M398 370 C446 370 474 406 474 444 C474 498 432 540 370 540 C294 540 236 484 236 400 C236 300 314 220 418 220 C540 220 626 314 626 430" fill="none" stroke="#181716" stroke-width="20" stroke-linecap="round"/></svg>` },
+      zigzag: { label: "折线", svg: `<svg viewBox="0 0 760 760" xmlns="http://www.w3.org/2000/svg"><path d="M122 486 L246 278 L362 454 L490 242 L622 430" fill="none" stroke="#181716" stroke-width="22" stroke-linecap="round" stroke-linejoin="round"/></svg>` },
+      flag: { label: "旗帜", svg: `<svg viewBox="0 0 760 760" xmlns="http://www.w3.org/2000/svg"><path d="M212 120 V620" fill="none" stroke="#181716" stroke-width="18" stroke-linecap="round"/><path d="M224 146 H566 L494 286 L566 426 H224 Z" fill="#cb5f2b" stroke="#181716" stroke-width="14" stroke-linejoin="round"/></svg>` },
+      pin: { label: "图钉", svg: `<svg viewBox="0 0 760 760" xmlns="http://www.w3.org/2000/svg"><path d="M380 118 C286 118 214 190 214 282 C214 392 320 480 380 624 C440 480 546 392 546 282 C546 190 474 118 380 118 Z" fill="#cb5f2b" stroke="#181716" stroke-width="18"/><circle cx="380" cy="282" r="50" fill="#f7f1e6" stroke="#181716" stroke-width="12"/></svg>` },
+      map: { label: "地图", svg: `<svg viewBox="0 0 760 760" xmlns="http://www.w3.org/2000/svg"><path d="M134 190 L278 142 L452 190 L626 142 V570 L452 618 L278 570 L134 618 Z" fill="#f7f1e6" stroke="#181716" stroke-width="18" stroke-linejoin="round"/><path d="M278 142 V570 M452 190 V618" fill="none" stroke="#181716" stroke-width="12"/></svg>` },
+      envelope: { label: "信封", svg: `<svg viewBox="0 0 760 760" xmlns="http://www.w3.org/2000/svg"><rect x="130" y="210" width="500" height="340" rx="18" fill="#f7f1e6" stroke="#181716" stroke-width="18"/><path d="M144 232 L380 430 L616 232" fill="none" stroke="#181716" stroke-width="16" stroke-linejoin="round"/></svg>` },
+      bookmark: { label: "书签", svg: `<svg viewBox="0 0 760 760" xmlns="http://www.w3.org/2000/svg"><path d="M250 118 H510 V628 L380 526 L250 628 Z" fill="#cb5f2b" stroke="#181716" stroke-width="18" stroke-linejoin="round"/></svg>` },
+      tag: { label: "标签", svg: `<svg viewBox="0 0 760 760" xmlns="http://www.w3.org/2000/svg"><path d="M174 308 V174 H442 L586 318 L380 524 Z" fill="#f0b24a" stroke="#181716" stroke-width="18" stroke-linejoin="round"/><circle cx="300" cy="248" r="22" fill="#f7f1e6" stroke="#181716" stroke-width="10"/></svg>` },
+      ticket: { label: "票券", svg: `<svg viewBox="0 0 760 760" xmlns="http://www.w3.org/2000/svg"><path d="M134 272 H626 V364 C586 364 554 396 554 436 C554 476 586 508 626 508 V600 H134 V508 C174 508 206 476 206 436 C206 396 174 364 134 364 Z" fill="#f7f1e6" stroke="#181716" stroke-width="18" stroke-linejoin="round"/><path d="M380 272 V600" fill="none" stroke="#181716" stroke-width="12" stroke-dasharray="14 12"/></svg>` },
+      bell: { label: "铃铛", svg: `<svg viewBox="0 0 760 760" xmlns="http://www.w3.org/2000/svg"><path d="M248 530 H512 L470 470 V322 C470 244 426 184 380 184 C334 184 290 244 290 322 V470 Z" fill="#f0b24a" stroke="#181716" stroke-width="18" stroke-linejoin="round"/><path d="M332 560 C344 596 416 596 428 560" fill="none" stroke="#181716" stroke-width="14" stroke-linecap="round"/><circle cx="380" cy="150" r="18" fill="#181716"/></svg>` },
+      headphone: { label: "耳机", svg: `<svg viewBox="0 0 760 760" xmlns="http://www.w3.org/2000/svg"><path d="M216 402 V328 C216 238 290 164 380 164 C470 164 544 238 544 328 V402" fill="none" stroke="#181716" stroke-width="20" stroke-linecap="round"/><rect x="188" y="390" width="72" height="136" rx="24" fill="#dde9ef" stroke="#181716" stroke-width="16"/><rect x="500" y="390" width="72" height="136" rx="24" fill="#dde9ef" stroke="#181716" stroke-width="16"/></svg>` },
+      microphone: { label: "麦克风", svg: `<svg viewBox="0 0 760 760" xmlns="http://www.w3.org/2000/svg"><rect x="326" y="144" width="108" height="240" rx="54" fill="#dde9ef" stroke="#181716" stroke-width="18"/><path d="M272 316 C272 384 320 436 380 436 C440 436 488 384 488 316" fill="none" stroke="#181716" stroke-width="18" stroke-linecap="round"/><path d="M380 436 V582 M300 582 H460" fill="none" stroke="#181716" stroke-width="16" stroke-linecap="round"/></svg>` },
+      speaker: { label: "喇叭", svg: `<svg viewBox="0 0 760 760" xmlns="http://www.w3.org/2000/svg"><path d="M176 438 H274 L414 548 V212 L274 322 H176 Z" fill="#dde9ef" stroke="#181716" stroke-width="18" stroke-linejoin="round"/><path d="M478 292 C526 326 526 434 478 468 M528 242 C600 292 600 468 528 518" fill="none" stroke="#181716" stroke-width="14" stroke-linecap="round"/></svg>` },
+      battery: { label: "电池", svg: `<svg viewBox="0 0 760 760" xmlns="http://www.w3.org/2000/svg"><rect x="166" y="274" width="384" height="212" rx="22" fill="#f7f1e6" stroke="#181716" stroke-width="18"/><rect x="560" y="334" width="36" height="92" rx="10" fill="#181716"/><rect x="196" y="304" width="110" height="152" fill="#82b88a"/><rect x="320" y="304" width="110" height="152" fill="#82b88a"/><rect x="444" y="304" width="76" height="152" fill="#82b88a"/></svg>` },
+      wifi: { label: "WiFi", svg: `<svg viewBox="0 0 760 760" xmlns="http://www.w3.org/2000/svg"><path d="M178 292 C294 194 466 194 582 292 M246 372 C330 300 430 300 514 372 M314 452 C356 418 404 418 446 452" fill="none" stroke="#181716" stroke-width="18" stroke-linecap="round"/><circle cx="380" cy="534" r="22" fill="#181716"/></svg>` },
+      raindrop: { label: "雨滴", svg: `<svg viewBox="0 0 760 760" xmlns="http://www.w3.org/2000/svg"><path d="M380 122 C314 218 228 312 228 418 C228 510 296 582 380 582 C464 582 532 510 532 418 C532 312 446 218 380 122 Z" fill="#69ccf0" stroke="#181716" stroke-width="18"/></svg>` },
+      snowflake: { label: "雪花", svg: `<svg viewBox="0 0 760 760" xmlns="http://www.w3.org/2000/svg"><path d="M380 120 V640 M194 228 L566 532 M566 228 L194 532 M274 160 L380 240 L486 160 M274 600 L380 520 L486 600 M154 380 L260 380 M500 380 H606" fill="none" stroke="#181716" stroke-width="16" stroke-linecap="round" stroke-linejoin="round"/></svg>` },
+      flame: { label: "火焰", svg: `<svg viewBox="0 0 760 760" xmlns="http://www.w3.org/2000/svg"><path d="M430 130 C442 214 544 260 544 390 C544 510 474 600 380 600 C286 600 216 526 216 426 C216 330 268 268 316 214 C342 274 374 300 394 318 C402 254 410 198 430 130 Z" fill="#f0b24a" stroke="#181716" stroke-width="18"/><path d="M390 320 C410 374 470 392 470 462 C470 520 430 562 380 562 C330 562 292 524 292 474 C292 430 318 396 346 366 C358 398 372 412 380 420 C382 390 384 358 390 320 Z" fill="#cb5f2b" stroke="#181716" stroke-width="12"/></svg>` },
+      cactus: { label: "仙人掌", svg: `<svg viewBox="0 0 760 760" xmlns="http://www.w3.org/2000/svg"><path d="M330 618 V244 C330 202 360 170 398 170 C436 170 466 202 466 244 V618 Z" fill="#82b88a" stroke="#181716" stroke-width="18"/><path d="M330 412 H268 C230 412 200 382 200 344 V282 C200 244 230 214 268 214 C306 214 330 244 330 282 M466 470 H528 C566 470 596 440 596 402 V340 C596 302 566 272 528 272 C490 272 466 302 466 340" fill="#82b88a" stroke="#181716" stroke-width="18" stroke-linecap="round" stroke-linejoin="round"/></svg>` },
+      mushroom: { label: "蘑菇", svg: `<svg viewBox="0 0 760 760" xmlns="http://www.w3.org/2000/svg"><path d="M190 358 C214 234 298 162 380 162 C462 162 546 234 570 358 Z" fill="#cb5f2b" stroke="#181716" stroke-width="18" stroke-linejoin="round"/><rect x="314" y="358" width="132" height="214" rx="40" fill="#f7f1e6" stroke="#181716" stroke-width="18"/><circle cx="300" cy="274" r="20" fill="#f7f1e6"/><circle cx="446" cy="258" r="18" fill="#f7f1e6"/></svg>` },
+      paw: { label: "爪印", svg: `<svg viewBox="0 0 760 760" xmlns="http://www.w3.org/2000/svg"><ellipse cx="292" cy="244" rx="46" ry="64" fill="#cb5f2b" stroke="#181716" stroke-width="14"/><ellipse cx="468" cy="244" rx="46" ry="64" fill="#cb5f2b" stroke="#181716" stroke-width="14"/><ellipse cx="240" cy="360" rx="42" ry="58" fill="#cb5f2b" stroke="#181716" stroke-width="14"/><ellipse cx="520" cy="360" rx="42" ry="58" fill="#cb5f2b" stroke="#181716" stroke-width="14"/><path d="M380 570 C294 570 236 514 236 444 C236 382 286 336 344 336 C368 336 386 346 380 366 C374 346 392 336 416 336 C474 336 524 382 524 444 C524 514 466 570 380 570 Z" fill="#cb5f2b" stroke="#181716" stroke-width="16"/></svg>` },
+      bone: { label: "骨头", svg: `<svg viewBox="0 0 760 760" xmlns="http://www.w3.org/2000/svg"><path d="M224 260 C224 218 258 186 300 186 C326 186 346 198 358 216 L402 260 L446 216 C458 198 478 186 504 186 C546 186 580 218 580 260 C580 286 568 308 548 322 L490 380 L548 438 C568 452 580 474 580 500 C580 542 546 574 504 574 C478 574 458 562 446 544 L402 500 L358 544 C346 562 326 574 300 574 C258 574 224 542 224 500 C224 474 236 452 256 438 L314 380 L256 322 C236 308 224 286 224 260 Z" fill="#f7f1e6" stroke="#181716" stroke-width="18"/></svg>` },
+      bird: { label: "小鸟", svg: `<svg viewBox="0 0 760 760" xmlns="http://www.w3.org/2000/svg"><path d="M148 404 C210 286 356 248 486 286 C556 306 606 352 628 410 C580 430 544 466 518 520 C420 548 316 538 236 494 C188 468 160 438 148 404 Z" fill="#82b88a" stroke="#181716" stroke-width="18"/><path d="M486 286 L612 218 L566 336" fill="#f0b24a" stroke="#181716" stroke-width="14" stroke-linejoin="round"/><circle cx="308" cy="364" r="12" fill="#181716"/></svg>` },
+      butterfly: { label: "蝴蝶", svg: `<svg viewBox="0 0 760 760" xmlns="http://www.w3.org/2000/svg"><path d="M360 378 C316 296 220 220 150 236 C144 322 204 406 306 430 C258 438 218 478 196 552 C276 580 344 528 360 442 Z" fill="#f39ab1" stroke="#181716" stroke-width="16"/><path d="M400 378 C444 296 540 220 610 236 C616 322 556 406 454 430 C502 438 542 478 564 552 C484 580 416 528 400 442 Z" fill="#69ccf0" stroke="#181716" stroke-width="16"/><path d="M380 228 V556" fill="none" stroke="#181716" stroke-width="14" stroke-linecap="round"/><path d="M380 236 L350 184 M380 236 L410 184" fill="none" stroke="#181716" stroke-width="10" stroke-linecap="round"/></svg>` },
+      shell: { label: "贝壳", svg: `<svg viewBox="0 0 760 760" xmlns="http://www.w3.org/2000/svg"><path d="M170 510 C170 322 264 194 380 194 C496 194 590 322 590 510 Z" fill="#f7f1e6" stroke="#181716" stroke-width="18"/><path d="M230 510 C230 400 298 280 380 194 C462 280 530 400 530 510 M304 510 C304 402 342 292 380 194 M456 510 C456 402 418 292 380 194 M380 510 V194" fill="none" stroke="#181716" stroke-width="12"/></svg>` },
+      chair: { label: "椅子", svg: `<svg viewBox="0 0 760 760" xmlns="http://www.w3.org/2000/svg"><path d="M262 202 H498 V392 H262 Z" fill="#dde9ef" stroke="#181716" stroke-width="18"/><path d="M250 392 H510 V476 H250 Z M286 476 V612 M474 476 V612" fill="none" stroke="#181716" stroke-width="18" stroke-linecap="round"/></svg>` },
+      table: { label: "桌子", svg: `<svg viewBox="0 0 760 760" xmlns="http://www.w3.org/2000/svg"><rect x="166" y="238" width="428" height="76" rx="14" fill="#b77c4e" stroke="#181716" stroke-width="18"/><path d="M226 314 V614 M534 314 V614" fill="none" stroke="#181716" stroke-width="18" stroke-linecap="round"/></svg>` },
+      lamp: { label: "台灯", svg: `<svg viewBox="0 0 760 760" xmlns="http://www.w3.org/2000/svg"><path d="M250 214 H510 L452 362 H308 Z" fill="#f0b24a" stroke="#181716" stroke-width="18" stroke-linejoin="round"/><path d="M380 362 V530 M280 606 H480" fill="none" stroke="#181716" stroke-width="18" stroke-linecap="round"/><circle cx="380" cy="558" r="18" fill="#181716"/></svg>` },
+      pencil: { label: "铅笔", svg: `<svg viewBox="0 0 760 760" xmlns="http://www.w3.org/2000/svg"><path d="M198 498 L472 224 L536 288 L262 562 L174 586 Z" fill="#f0b24a" stroke="#181716" stroke-width="18" stroke-linejoin="round"/><path d="M472 224 L548 148 L612 212 L536 288" fill="#f39ab1" stroke="#181716" stroke-width="18" stroke-linejoin="round"/><path d="M174 586 L198 498 L262 562 Z" fill="#f7f1e6" stroke="#181716" stroke-width="14" stroke-linejoin="round"/></svg>` },
+      brush: { label: "画笔", svg: `<svg viewBox="0 0 760 760" xmlns="http://www.w3.org/2000/svg"><path d="M188 542 L470 260 L534 324 L252 606 L176 618 Z" fill="#b77c4e" stroke="#181716" stroke-width="18" stroke-linejoin="round"/><path d="M470 260 L586 144 L630 188 L534 324" fill="#dde9ef" stroke="#181716" stroke-width="18" stroke-linejoin="round"/><path d="M152 644 C170 590 220 576 252 606 C280 632 268 684 206 694 C178 698 154 678 152 644 Z" fill="#cb5f2b" stroke="#181716" stroke-width="12"/></svg>` },
+      ruler: { label: "尺子", svg: `<svg viewBox="0 0 760 760" xmlns="http://www.w3.org/2000/svg"><path d="M196 520 L458 258 L564 364 L302 626 Z" fill="#f0b24a" stroke="#181716" stroke-width="18" stroke-linejoin="round"/><path d="M286 578 L244 536 M332 532 L290 490 M378 486 L336 444 M424 440 L382 398 M470 394 L428 352" fill="none" stroke="#181716" stroke-width="12" stroke-linecap="round"/></svg>` },
+      hammer: { label: "锤子", svg: `<svg viewBox="0 0 760 760" xmlns="http://www.w3.org/2000/svg"><path d="M244 220 H438 L482 300 H290 Z" fill="#dde9ef" stroke="#181716" stroke-width="18" stroke-linejoin="round"/><path d="M382 300 L538 456 L458 536 L302 380" fill="#b77c4e" stroke="#181716" stroke-width="18" stroke-linejoin="round"/></svg>` },
+      wrench: { label: "扳手", svg: `<svg viewBox="0 0 760 760" xmlns="http://www.w3.org/2000/svg"><path d="M526 166 C484 166 450 200 450 242 C450 254 454 266 460 276 L316 420 C306 416 294 412 282 412 C240 412 206 446 206 488 C206 530 240 564 282 564 C324 564 358 530 358 488 C358 476 354 464 348 454 L492 310 C502 314 514 318 526 318 C568 318 602 284 602 242 C602 230 598 218 592 208 L548 252 L506 210 L550 166 C542 166 534 166 526 166 Z" fill="#dde9ef" stroke="#181716" stroke-width="18"/></svg>` },
+      glasses: { label: "眼镜", svg: `<svg viewBox="0 0 760 760" xmlns="http://www.w3.org/2000/svg"><circle cx="270" cy="390" r="88" fill="#f7f1e6" stroke="#181716" stroke-width="18"/><circle cx="490" cy="390" r="88" fill="#f7f1e6" stroke="#181716" stroke-width="18"/><path d="M358 390 H402 M92 360 H182 M578 360 H668" fill="none" stroke="#181716" stroke-width="16" stroke-linecap="round"/></svg>` },
+      hat: { label: "帽子", svg: `<svg viewBox="0 0 760 760" xmlns="http://www.w3.org/2000/svg"><path d="M234 458 C234 314 294 194 380 194 C466 194 526 314 526 458 Z" fill="#cb5f2b" stroke="#181716" stroke-width="18"/><path d="M120 486 C174 438 586 438 640 486 C584 520 176 520 120 486 Z" fill="#f0b24a" stroke="#181716" stroke-width="16"/></svg>` },
+      shoe: { label: "鞋子", svg: `<svg viewBox="0 0 760 760" xmlns="http://www.w3.org/2000/svg"><path d="M154 468 H298 L380 390 L454 430 C498 454 548 468 606 468 V552 H154 Z" fill="#dde9ef" stroke="#181716" stroke-width="18" stroke-linejoin="round"/><path d="M238 468 V430 M296 468 V406 M354 460 V424" fill="none" stroke="#181716" stroke-width="12" stroke-linecap="round"/></svg>` },
+      bottle: { label: "瓶子", svg: `<svg viewBox="0 0 760 760" xmlns="http://www.w3.org/2000/svg"><path d="M330 130 H430 V220 L470 286 V578 C470 626 430 662 380 662 C330 662 290 626 290 578 V286 L330 220 Z" fill="#69ccf0" stroke="#181716" stroke-width="18"/><path d="M330 178 H430" fill="none" stroke="#181716" stroke-width="14"/></svg>` },
+      fork: { label: "叉子", svg: `<svg viewBox="0 0 760 760" xmlns="http://www.w3.org/2000/svg"><path d="M318 118 V284 M362 118 V284 M406 118 V284 M318 284 C318 334 350 364 380 364 C410 364 442 334 442 284 V118 M380 364 V634" fill="none" stroke="#181716" stroke-width="18" stroke-linecap="round"/></svg>` },
+      spoon: { label: "勺子", svg: `<svg viewBox="0 0 760 760" xmlns="http://www.w3.org/2000/svg"><ellipse cx="380" cy="220" rx="78" ry="108" fill="#dde9ef" stroke="#181716" stroke-width="18"/><path d="M380 328 V628" fill="none" stroke="#181716" stroke-width="18" stroke-linecap="round"/></svg>` },
+      plate: { label: "盘子", svg: `<svg viewBox="0 0 760 760" xmlns="http://www.w3.org/2000/svg"><circle cx="380" cy="380" r="224" fill="#f7f1e6" stroke="#181716" stroke-width="18"/><circle cx="380" cy="380" r="142" fill="none" stroke="#181716" stroke-width="12"/></svg>` },
+      bag: { label: "手提包", svg: `<svg viewBox="0 0 760 760" xmlns="http://www.w3.org/2000/svg"><rect x="186" y="264" width="388" height="314" rx="28" fill="#cb5f2b" stroke="#181716" stroke-width="18"/><path d="M286 264 V224 C286 172 328 130 380 130 C432 130 474 172 474 224 V264" fill="none" stroke="#181716" stroke-width="18" stroke-linecap="round"/></svg>` },
+      shield: { label: "盾牌", svg: `<svg viewBox="0 0 760 760" xmlns="http://www.w3.org/2000/svg"><path d="M380 130 L570 198 V352 C570 486 492 590 380 642 C268 590 190 486 190 352 V198 Z" fill="#69ccf0" stroke="#181716" stroke-width="18" stroke-linejoin="round"/><path d="M380 200 V572 M274 352 H486" fill="none" stroke="#181716" stroke-width="14"/></svg>` },
+      car: { label: "汽车", svg: `<svg viewBox="0 0 760 760" xmlns="http://www.w3.org/2000/svg"><path d="M194 470 L236 332 H524 L566 470 V542 H194 Z" fill="#cb5f2b" stroke="#181716" stroke-width="18" stroke-linejoin="round"/><path d="M254 332 L318 250 H442 L506 332" fill="none" stroke="#181716" stroke-width="14"/><circle cx="274" cy="542" r="42" fill="#f7f1e6" stroke="#181716" stroke-width="14"/><circle cx="486" cy="542" r="42" fill="#f7f1e6" stroke="#181716" stroke-width="14"/></svg>` },
+      bus: { label: "公交车", svg: `<svg viewBox="0 0 760 760" xmlns="http://www.w3.org/2000/svg"><rect x="164" y="228" width="432" height="278" rx="24" fill="#f0b24a" stroke="#181716" stroke-width="18"/><path d="M194 286 H566 M254 286 V436 M380 286 V436 M506 286 V436" fill="none" stroke="#181716" stroke-width="12"/><circle cx="258" cy="534" r="38" fill="#f7f1e6" stroke="#181716" stroke-width="14"/><circle cx="502" cy="534" r="38" fill="#f7f1e6" stroke="#181716" stroke-width="14"/></svg>` },
+      train: { label: "火车", svg: `<svg viewBox="0 0 760 760" xmlns="http://www.w3.org/2000/svg"><rect x="206" y="170" width="348" height="334" rx="42" fill="#69ccf0" stroke="#181716" stroke-width="18"/><path d="M254 236 H506 M290 236 V402 M470 236 V402" fill="none" stroke="#181716" stroke-width="12"/><circle cx="300" cy="544" r="34" fill="#f7f1e6" stroke="#181716" stroke-width="12"/><circle cx="460" cy="544" r="34" fill="#f7f1e6" stroke="#181716" stroke-width="12"/><path d="M286 586 L238 634 M474 586 L522 634" fill="none" stroke="#181716" stroke-width="12" stroke-linecap="round"/></svg>` },
+      bicycle: { label: "自行车", svg: `<svg viewBox="0 0 760 760" xmlns="http://www.w3.org/2000/svg"><circle cx="230" cy="492" r="92" fill="none" stroke="#181716" stroke-width="16"/><circle cx="534" cy="492" r="92" fill="none" stroke="#181716" stroke-width="16"/><path d="M230 492 L330 334 L424 492 L534 492 L454 262 H364 M330 334 H470 M534 492 L598 334" fill="none" stroke="#181716" stroke-width="16" stroke-linecap="round" stroke-linejoin="round"/></svg>` },
+      boat: { label: "小船", svg: `<svg viewBox="0 0 760 760" xmlns="http://www.w3.org/2000/svg"><path d="M174 478 H586 L526 570 H234 Z" fill="#b77c4e" stroke="#181716" stroke-width="18" stroke-linejoin="round"/><path d="M380 220 V478 M380 240 L512 358 H380 Z" fill="#f7f1e6" stroke="#181716" stroke-width="16" stroke-linejoin="round"/></svg>` },
+      truck: { label: "卡车", svg: `<svg viewBox="0 0 760 760" xmlns="http://www.w3.org/2000/svg"><rect x="130" y="288" width="300" height="214" fill="#69ccf0" stroke="#181716" stroke-width="18"/><path d="M430 340 H536 L596 422 V502 H430 Z" fill="#f0b24a" stroke="#181716" stroke-width="18" stroke-linejoin="round"/><circle cx="246" cy="534" r="40" fill="#f7f1e6" stroke="#181716" stroke-width="14"/><circle cx="486" cy="534" r="40" fill="#f7f1e6" stroke="#181716" stroke-width="14"/></svg>` },
+      helicopter: { label: "直升机", svg: `<svg viewBox="0 0 760 760" xmlns="http://www.w3.org/2000/svg"><path d="M228 420 C228 330 300 268 398 268 C482 268 548 318 566 392 H620 V438 H552 C520 504 454 544 374 544 C294 544 228 496 228 420 Z" fill="#69ccf0" stroke="#181716" stroke-width="18"/><path d="M398 196 V268 M230 210 H566 M566 210 H648 M330 544 L278 620 M434 544 L486 620" fill="none" stroke="#181716" stroke-width="14" stroke-linecap="round"/></svg>` },
+      scooter: { label: "滑板车", svg: `<svg viewBox="0 0 760 760" xmlns="http://www.w3.org/2000/svg"><circle cx="258" cy="546" r="42" fill="none" stroke="#181716" stroke-width="14"/><circle cx="502" cy="546" r="42" fill="none" stroke="#181716" stroke-width="14"/><path d="M258 546 H446 L490 322 H548 M490 322 L410 322 M446 546 L502 546" fill="none" stroke="#181716" stroke-width="16" stroke-linecap="round" stroke-linejoin="round"/></svg>` },
+      submarine: { label: "潜艇", svg: `<svg viewBox="0 0 760 760" xmlns="http://www.w3.org/2000/svg"><path d="M142 438 C190 336 296 274 422 274 C520 274 598 322 642 398 C610 468 530 522 426 522 H142 Z" fill="#f0b24a" stroke="#181716" stroke-width="18"/><path d="M350 274 V214 H452 V292 M230 522 V566 M566 522 V566" fill="none" stroke="#181716" stroke-width="14" stroke-linecap="round"/><circle cx="302" cy="398" r="18" fill="#f7f1e6" stroke="#181716" stroke-width="10"/><circle cx="394" cy="398" r="18" fill="#f7f1e6" stroke="#181716" stroke-width="10"/></svg>` }
+      ,avatar: { label: "头像", svg: `<svg viewBox="0 0 760 760" xmlns="http://www.w3.org/2000/svg"><circle cx="380" cy="286" r="126" fill="#f2c29b" stroke="#181716" stroke-width="18"/><path d="M206 618 C224 500 306 436 380 436 C454 436 536 500 554 618 Z" fill="#69ccf0" stroke="#181716" stroke-width="18"/><circle cx="332" cy="278" r="14" fill="#181716"/><circle cx="428" cy="278" r="14" fill="#181716"/><path d="M334 350 C360 374 400 374 426 350" fill="none" stroke="#181716" stroke-width="14" stroke-linecap="round"/></svg>` },
+      boy: { label: "男孩头像", svg: `<svg viewBox="0 0 760 760" xmlns="http://www.w3.org/2000/svg"><path d="M250 254 C270 166 332 126 398 126 C472 126 530 176 536 260 C492 244 436 236 372 236 C324 236 284 242 250 254 Z" fill="#181716"/><circle cx="380" cy="308" r="128" fill="#f2c29b" stroke="#181716" stroke-width="18"/><path d="M222 618 C244 510 310 446 380 446 C450 446 516 510 538 618 Z" fill="#82b88a" stroke="#181716" stroke-width="18"/><circle cx="334" cy="302" r="14" fill="#181716"/><circle cx="426" cy="302" r="14" fill="#181716"/><path d="M338 362 C360 380 400 380 422 362" fill="none" stroke="#181716" stroke-width="14" stroke-linecap="round"/></svg>` },
+      girl: { label: "女孩头像", svg: `<svg viewBox="0 0 760 760" xmlns="http://www.w3.org/2000/svg"><path d="M228 308 C228 176 300 106 380 106 C460 106 532 176 532 308 C532 336 528 364 520 390 C500 322 446 278 380 278 C314 278 260 322 240 390 C232 364 228 336 228 308 Z" fill="#5b4134"/><circle cx="380" cy="310" r="118" fill="#f2c29b" stroke="#181716" stroke-width="18"/><path d="M220 618 C248 504 314 446 380 446 C446 446 512 504 540 618 Z" fill="#f39ab1" stroke="#181716" stroke-width="18"/><circle cx="336" cy="302" r="14" fill="#181716"/><circle cx="424" cy="302" r="14" fill="#181716"/><path d="M340 360 C362 382 398 382 420 360" fill="none" stroke="#181716" stroke-width="14" stroke-linecap="round"/></svg>` },
+      baby: { label: "宝宝头像", svg: `<svg viewBox="0 0 760 760" xmlns="http://www.w3.org/2000/svg"><circle cx="380" cy="306" r="132" fill="#f2c29b" stroke="#181716" stroke-width="18"/><path d="M380 172 C364 146 368 118 390 102" fill="none" stroke="#181716" stroke-width="12" stroke-linecap="round"/><path d="M210 618 C242 518 308 466 380 466 C452 466 518 518 550 618 Z" fill="#f0b24a" stroke="#181716" stroke-width="18"/><circle cx="334" cy="306" r="12" fill="#181716"/><circle cx="426" cy="306" r="12" fill="#181716"/><path d="M342 366 C362 382 398 382 418 366" fill="none" stroke="#181716" stroke-width="12" stroke-linecap="round"/></svg>` },
+      happyface: { label: "开心表情", svg: `<svg viewBox="0 0 760 760" xmlns="http://www.w3.org/2000/svg"><circle cx="380" cy="380" r="220" fill="#f0b24a" stroke="#181716" stroke-width="18"/><path d="M290 328 C306 308 330 308 346 328 M414 328 C430 308 454 308 470 328" fill="none" stroke="#181716" stroke-width="14" stroke-linecap="round"/><path d="M282 434 C320 492 440 492 478 434" fill="none" stroke="#181716" stroke-width="18" stroke-linecap="round"/></svg>` },
+      sadface: { label: "难过表情", svg: `<svg viewBox="0 0 760 760" xmlns="http://www.w3.org/2000/svg"><circle cx="380" cy="380" r="220" fill="#dde9ef" stroke="#181716" stroke-width="18"/><circle cx="308" cy="322" r="18" fill="#181716"/><circle cx="452" cy="322" r="18" fill="#181716"/><path d="M300 484 C334 438 426 438 460 484" fill="none" stroke="#181716" stroke-width="18" stroke-linecap="round"/></svg>` },
+      wink: { label: "眨眼表情", svg: `<svg viewBox="0 0 760 760" xmlns="http://www.w3.org/2000/svg"><circle cx="380" cy="380" r="220" fill="#f0b24a" stroke="#181716" stroke-width="18"/><circle cx="316" cy="322" r="18" fill="#181716"/><path d="M420 324 H474" fill="none" stroke="#181716" stroke-width="16" stroke-linecap="round"/><path d="M286 438 C324 492 440 492 478 438" fill="none" stroke="#181716" stroke-width="18" stroke-linecap="round"/></svg>` },
+      coolface: { label: "酷表情", svg: `<svg viewBox="0 0 760 760" xmlns="http://www.w3.org/2000/svg"><circle cx="380" cy="380" r="220" fill="#f0b24a" stroke="#181716" stroke-width="18"/><path d="M252 312 H508" fill="none" stroke="#181716" stroke-width="16" stroke-linecap="round"/><rect x="260" y="282" width="92" height="64" rx="14" fill="#181716"/><rect x="408" y="282" width="92" height="64" rx="14" fill="#181716"/><path d="M306 448 C346 476 414 476 454 448" fill="none" stroke="#181716" stroke-width="18" stroke-linecap="round"/></svg>` },
+      angryface: { label: "生气表情", svg: `<svg viewBox="0 0 760 760" xmlns="http://www.w3.org/2000/svg"><circle cx="380" cy="380" r="220" fill="#cb5f2b" stroke="#181716" stroke-width="18"/><path d="M274 292 L342 318 M486 292 L418 318" fill="none" stroke="#181716" stroke-width="16" stroke-linecap="round"/><circle cx="324" cy="336" r="18" fill="#181716"/><circle cx="436" cy="336" r="18" fill="#181716"/><path d="M306 486 C338 454 422 454 454 486" fill="none" stroke="#181716" stroke-width="18" stroke-linecap="round"/></svg>` },
+      surprisedface: { label: "惊讶表情", svg: `<svg viewBox="0 0 760 760" xmlns="http://www.w3.org/2000/svg"><circle cx="380" cy="380" r="220" fill="#f0b24a" stroke="#181716" stroke-width="18"/><circle cx="310" cy="324" r="18" fill="#181716"/><circle cx="450" cy="324" r="18" fill="#181716"/><circle cx="380" cy="452" r="42" fill="#f7f1e6" stroke="#181716" stroke-width="14"/></svg>` },
+      cryface: { label: "哭泣表情", svg: `<svg viewBox="0 0 760 760" xmlns="http://www.w3.org/2000/svg"><circle cx="380" cy="380" r="220" fill="#dde9ef" stroke="#181716" stroke-width="18"/><circle cx="308" cy="324" r="18" fill="#181716"/><circle cx="452" cy="324" r="18" fill="#181716"/><path d="M302 484 C336 444 424 444 458 484" fill="none" stroke="#181716" stroke-width="18" stroke-linecap="round"/><path d="M282 350 C268 396 278 428 296 450 M478 350 C492 396 482 428 464 450" fill="none" stroke="#69ccf0" stroke-width="12" stroke-linecap="round"/></svg>` },
+      laughface: { label: "大笑表情", svg: `<svg viewBox="0 0 760 760" xmlns="http://www.w3.org/2000/svg"><circle cx="380" cy="380" r="220" fill="#f0b24a" stroke="#181716" stroke-width="18"/><path d="M286 320 C304 298 336 298 354 320 M406 320 C424 298 456 298 474 320" fill="none" stroke="#181716" stroke-width="14" stroke-linecap="round"/><path d="M278 426 C316 526 444 526 482 426 Z" fill="#cb5f2b" stroke="#181716" stroke-width="14" stroke-linejoin="round"/></svg>` },
+      maskface: { label: "口罩头像", svg: `<svg viewBox="0 0 760 760" xmlns="http://www.w3.org/2000/svg"><circle cx="380" cy="306" r="126" fill="#f2c29b" stroke="#181716" stroke-width="18"/><path d="M268 330 C302 306 458 306 492 330 V416 C458 452 302 452 268 416 Z" fill="#dde9ef" stroke="#181716" stroke-width="14"/><path d="M268 342 L228 324 M492 342 L532 324" fill="none" stroke="#181716" stroke-width="10" stroke-linecap="round"/><circle cx="334" cy="286" r="14" fill="#181716"/><circle cx="426" cy="286" r="14" fill="#181716"/><path d="M216 618 C242 512 310 446 380 446 C450 446 518 512 544 618 Z" fill="#69ccf0" stroke="#181716" stroke-width="18"/></svg>` },
+      catface: { label: "猫脸", svg: `<svg viewBox="0 0 760 760" xmlns="http://www.w3.org/2000/svg"><path d="M260 188 L334 236 L426 236 L500 188 L536 296 C536 428 466 520 380 520 C294 520 224 428 224 296 Z" fill="#f0b24a" stroke="#181716" stroke-width="18" stroke-linejoin="round"/><circle cx="328" cy="318" r="14" fill="#181716"/><circle cx="432" cy="318" r="14" fill="#181716"/><path d="M380 348 L352 382 H408 Z" fill="#cb5f2b" stroke="#181716" stroke-width="10" stroke-linejoin="round"/><path d="M300 388 H222 M300 410 H228 M460 388 H538 M460 410 H532" fill="none" stroke="#181716" stroke-width="10" stroke-linecap="round"/><path d="M340 430 C360 446 400 446 420 430" fill="none" stroke="#181716" stroke-width="12" stroke-linecap="round"/></svg>` },
+      dogface: { label: "狗脸", svg: `<svg viewBox="0 0 760 760" xmlns="http://www.w3.org/2000/svg"><path d="M232 232 L170 176 L182 314 L232 338 M528 232 L590 176 L578 314 L528 338" fill="#b77c4e" stroke="#181716" stroke-width="18" stroke-linejoin="round"/><circle cx="380" cy="330" r="162" fill="#b77c4e" stroke="#181716" stroke-width="18"/><circle cx="326" cy="312" r="14" fill="#181716"/><circle cx="434" cy="312" r="14" fill="#181716"/><ellipse cx="380" cy="380" rx="56" ry="42" fill="#f7f1e6" stroke="#181716" stroke-width="12"/><path d="M380 356 L354 382 H406 Z" fill="#181716"/><path d="M348 412 C362 430 398 430 412 412" fill="none" stroke="#181716" stroke-width="12" stroke-linecap="round"/></svg>` }
+    };
+
+    function createTemplateSvg(templateKey) {
+      const template = TEMPLATE_LIBRARY[templateKey];
+      if (!template) {
+        throw new Error("没有找到对应的 SVG 模板");
+      }
+
+      const svg = parseSvgMarkup(template.svg);
+      svg.id = "scribe-svg";
+      svg.setAttribute("role", "img");
+      svg.setAttribute("aria-label", template.label);
+      return svg;
+    }
+
+    const GESTURE_POINT_COUNT = 96;
+    const GESTURE_SQUARE_SIZE = 180;
+    const OPEN_GESTURES = new Set([
+      "arrow", "check", "wave", "lightning", "plus", "minus", "cross", "divide",
+      "question", "exclamation", "hashtag", "infinity", "spiral", "zigzag", "flag",
+      "wifi", "fork", "spoon", "pencil", "brush", "ruler", "hammer", "wrench",
+      "speaker", "headphone", "microphone", "bicycle", "scooter"
+    ]);
+    const TEMPLATE_CATEGORY = {
+      star: "symbol",
+      heart: "symbol",
+      speech: "symbol",
+      arrow: "symbol",
+      check: "symbol",
+      crown: "symbol",
+      diamond: "symbol",
+      smile: "symbol",
+      lock: "symbol",
+      key: "symbol",
+      gift: "symbol",
+      lightning: "symbol",
+      wave: "symbol",
+      target: "symbol",
+      sun: "nature",
+      moon: "nature",
+      cloud: "nature",
+      leaf: "nature",
+      fish: "nature",
+      tree: "nature",
+      flower: "nature",
+      balloon: "nature",
+      mountain: "nature",
+      apple: "nature",
+      umbrella: "object",
+      house: "object",
+      bulb: "object",
+      phone: "object",
+      camera: "object",
+      book: "object",
+      cup: "object",
+      clock: "object",
+      rocket: "transport",
+      plane: "transport",
+      circle: "symbol",
+      square: "symbol",
+      triangle: "symbol",
+      rectangle: "symbol",
+      oval: "symbol",
+      pentagon: "symbol",
+      hexagon: "symbol",
+      octagon: "symbol",
+      plus: "symbol",
+      minus: "symbol",
+      cross: "symbol",
+      divide: "symbol",
+      question: "symbol",
+      exclamation: "symbol",
+      hashtag: "symbol",
+      infinity: "symbol",
+      spiral: "symbol",
+      zigzag: "symbol",
+      flag: "symbol",
+      pin: "symbol",
+      map: "symbol",
+      envelope: "symbol",
+      bookmark: "symbol",
+      tag: "symbol",
+      ticket: "symbol",
+      bell: "symbol",
+      headphone: "object",
+      microphone: "object",
+      speaker: "object",
+      battery: "object",
+      wifi: "symbol",
+      raindrop: "nature",
+      snowflake: "nature",
+      flame: "nature",
+      cactus: "nature",
+      mushroom: "nature",
+      paw: "nature",
+      bone: "nature",
+      bird: "nature",
+      butterfly: "nature",
+      shell: "nature",
+      chair: "object",
+      table: "object",
+      lamp: "object",
+      pencil: "object",
+      brush: "object",
+      ruler: "object",
+      hammer: "object",
+      wrench: "object",
+      glasses: "object",
+      hat: "object",
+      shoe: "object",
+      bottle: "object",
+      fork: "object",
+      spoon: "object",
+      plate: "object",
+      bag: "object",
+      shield: "symbol",
+      avatar: "face",
+      boy: "face",
+      girl: "face",
+      baby: "face",
+      happyface: "face",
+      sadface: "face",
+      wink: "face",
+      coolface: "face",
+      angryface: "face",
+      surprisedface: "face",
+      cryface: "face",
+      laughface: "face",
+      maskface: "face",
+      catface: "face",
+      dogface: "face",
+      car: "transport",
+      bus: "transport",
+      train: "transport",
+      bicycle: "transport",
+      boat: "transport",
+      truck: "transport",
+      helicopter: "transport",
+      scooter: "transport",
+      submarine: "transport"
+    };
+    const GESTURE_RAW_TEMPLATES = {
+      star: [[50,4],[61,36],[96,36],[68,56],[79,90],[50,70],[21,90],[32,56],[4,36],[39,36],[50,4]],
+      heart: [[50,92],[24,70],[12,45],[20,22],[38,14],[50,28],[62,14],[80,22],[88,45],[76,70],[50,92]],
+      house: [[18,84],[18,46],[50,18],[82,46],[82,84],[18,84],[18,46],[50,18],[82,46]],
+      cloud: [[16,62],[22,46],[36,40],[46,26],[63,28],[74,40],[84,42],[90,54],[84,66],[72,70],[18,70],[16,62]],
+      speech: [[18,24],[82,24],[82,66],[58,66],[42,84],[46,66],[18,66],[18,24]],
+      arrow: [[10,50],[72,50],[58,34],[78,50],[58,66]],
+      bulb: [[50,12],[32,18],[20,34],[20,52],[30,66],[38,74],[40,88],[60,88],[62,74],[70,66],[80,52],[80,34],[68,18],[50,12]],
+      check: [[18,56],[38,76],[82,26]],
+      leaf: [[18,54],[30,34],[52,18],[76,30],[86,50],[74,70],[50,84],[28,72],[18,54],[32,58],[50,50],[72,38]],
+      fish: [[14,50],[30,30],[62,26],[78,40],[92,24],[88,46],[96,50],[88,54],[92,76],[78,60],[62,74],[30,70],[14,50]],
+      sun: [[50,10],[58,28],[78,22],[72,42],[90,50],[72,58],[78,78],[58,72],[50,90],[42,72],[22,78],[28,58],[10,50],[28,42],[22,22],[42,28],[50,10]],
+      moon: [[62,10],[44,16],[30,30],[24,48],[28,66],[40,82],[56,90],[44,72],[40,54],[42,34],[50,18],[62,10]],
+      tree: [[50,10],[32,24],[22,42],[14,58],[26,70],[36,72],[38,92],[62,92],[64,72],[74,70],[86,58],[78,42],[68,24],[50,10]],
+      flower: [[50,10],[64,24],[82,20],[76,38],[90,50],[76,62],[82,80],[64,76],[50,90],[36,76],[18,80],[24,62],[10,50],[24,38],[18,20],[36,24],[50,10]],
+      balloon: [[50,10],[30,18],[18,36],[18,54],[28,72],[42,86],[50,94],[58,86],[72,72],[82,54],[82,36],[70,18],[50,10],[50,94],[46,100],[52,106],[48,114]],
+      crown: [[12,72],[22,28],[38,64],[50,18],[62,64],[78,28],[88,72],[12,72]],
+      diamond: [[50,10],[78,28],[90,46],[50,90],[10,46],[22,28],[50,10]],
+      mountain: [[10,84],[34,42],[50,64],[72,28],[90,84],[10,84]],
+      smile: [[50,10],[74,18],[90,40],[92,62],[80,82],[58,92],[34,88],[16,70],[10,46],[18,24],[50,10],[28,40],[36,36],[32,34],[64,36],[72,40],[24,64],[36,74],[50,78],[64,74],[76,64]],
+      lock: [[30,34],[30,22],[40,12],[52,10],[64,14],[72,24],[72,34],[82,34],[82,90],[20,90],[20,34],[30,34]],
+      key: [[18,50],[24,34],[40,28],[56,34],[62,48],[54,60],[40,64],[26,58],[18,50],[62,50],[86,50],[86,40],[78,40],[78,58]],
+      phone: [[28,8],[72,8],[78,18],[78,92],[72,100],[28,100],[22,92],[22,18],[28,8]],
+      camera: [[18,34],[34,34],[42,22],[58,22],[66,34],[82,34],[88,44],[88,78],[82,88],[18,88],[12,78],[12,44],[18,34],[50,44],[64,50],[68,64],[60,76],[44,76],[34,64],[38,50],[50,44]],
+      book: [[18,18],[46,18],[50,24],[54,18],[82,18],[82,88],[54,88],[50,82],[46,88],[18,88],[18,18]],
+      cup: [[24,20],[70,20],[70,60],[62,74],[50,82],[38,74],[24,60],[24,20],[70,28],[84,30],[88,42],[84,54],[70,56]],
+      clock: [[50,10],[74,18],[90,40],[92,62],[82,82],[60,92],[38,90],[18,78],[10,54],[16,30],[32,16],[50,10],[50,28],[50,54],[66,62]],
+      rocket: [[58,12],[72,28],[84,44],[88,58],[74,62],[60,74],[46,88],[34,74],[20,62],[6,58],[12,44],[24,28],[40,18],[58,12]],
+      plane: [[10,52],[64,36],[50,18],[86,50],[50,82],[64,64],[10,52]],
+      apple: [[52,14],[36,18],[24,30],[18,48],[22,68],[34,84],[50,90],[66,84],[78,68],[82,48],[76,30],[64,18],[52,14],[48,8],[58,4]],
+      gift: [[18,28],[82,28],[82,88],[18,88],[18,28],[50,28],[50,88],[18,56],[82,56],[50,28],[38,14],[28,18],[24,30],[36,32],[50,28],[62,14],[72,18],[76,30],[64,32],[50,28]],
+      umbrella: [[16,48],[28,30],[44,18],[60,18],[76,30],[88,48],[16,48],[50,48],[50,90],[58,96],[68,90]],
+      lightning: [[58,8],[34,46],[52,46],[40,92],[72,42],[52,42],[58,8]],
+      wave: [[10,62],[24,44],[38,44],[52,62],[66,80],[80,80],[92,64]],
+      target: [[50,10],[74,18],[90,40],[92,62],[82,82],[60,92],[38,90],[18,78],[10,54],[16,30],[32,16],[50,10],[50,28],[64,34],[72,48],[70,62],[58,74],[44,76],[30,66],[28,50],[34,36],[50,28],[50,42],[58,48],[60,58],[54,66],[44,66],[38,58],[40,48],[50,42]],
+      circle: [[50,8],[72,16],[88,34],[92,56],[84,78],[66,92],[42,94],[22,84],[10,62],[12,38],[26,18],[50,8]],
+      square: [[20,20],[80,20],[80,80],[20,80],[20,20]],
+      triangle: [[50,12],[86,82],[14,82],[50,12]],
+      rectangle: [[12,28],[88,28],[88,72],[12,72],[12,28]],
+      oval: [[50,14],[78,22],[92,44],[88,66],[70,82],[42,86],[16,74],[8,50],[18,24],[50,14]],
+      pentagon: [[50,10],[84,34],[70,84],[30,84],[16,34],[50,10]],
+      hexagon: [[28,12],[72,12],[92,50],[72,88],[28,88],[8,50],[28,12]],
+      octagon: [[30,8],[70,8],[92,30],[92,70],[70,92],[30,92],[8,70],[8,30],[30,8]],
+      plus: [[50,12],[50,88],[50,50],[14,50],[86,50]],
+      minus: [[14,50],[86,50]],
+      cross: [[18,18],[82,82],[50,50],[82,18],[18,82]],
+      divide: [[50,20],[50,22],[16,50],[84,50],[50,78],[50,80]],
+      question: [[34,26],[42,16],[58,14],[70,24],[72,38],[64,48],[54,56],[50,66],[50,72],[50,88]],
+      exclamation: [[50,12],[50,68],[50,84],[50,88]],
+      hashtag: [[34,10],[26,90],[66,10],[58,90],[10,36],[82,36],[6,64],[78,64]],
+      infinity: [[20,50],[30,34],[44,34],[56,50],[68,66],[82,66],[92,50],[82,34],[68,34],[56,50],[44,66],[30,66],[20,50]],
+      spiral: [[54,48],[62,48],[68,54],[68,64],[60,72],[46,74],[34,66],[30,52],[36,38],[52,30],[72,34],[84,52],[82,76]],
+      zigzag: [[10,70],[28,36],[44,64],[60,28],[78,56],[92,24]],
+      flag: [[24,10],[24,90],[24,18],[74,18],[58,38],[74,58],[24,58]],
+      pin: [[50,8],[72,20],[82,40],[78,58],[62,78],[50,96],[38,78],[22,58],[18,40],[28,20],[50,8]],
+      map: [[10,22],[30,14],[54,22],[78,14],[90,18],[90,82],[70,90],[46,82],[22,90],[10,86],[10,22]],
+      envelope: [[12,24],[88,24],[88,76],[12,76],[12,24],[50,56],[88,24]],
+      bookmark: [[30,10],[70,10],[70,90],[50,70],[30,90],[30,10]],
+      tag: [[18,38],[44,12],[80,12],[92,24],[54,62],[30,86],[18,74],[18,38]],
+      ticket: [[10,30],[90,30],[90,44],[78,50],[90,56],[90,70],[10,70],[10,56],[22,50],[10,44],[10,30]],
+      bell: [[50,12],[34,22],[24,36],[22,58],[16,72],[84,72],[78,58],[76,36],[66,22],[50,12],[40,82],[60,82]],
+      headphone: [[20,58],[20,36],[34,18],[50,12],[66,18],[80,36],[80,58],[20,58],[20,82],[80,82]],
+      microphone: [[50,10],[64,18],[70,34],[70,58],[62,74],[50,80],[38,74],[30,58],[30,34],[36,18],[50,10],[50,80],[50,96],[34,96],[66,96]],
+      speaker: [[18,42],[36,42],[56,24],[56,76],[36,58],[18,58],[66,32],[76,42],[76,58],[66,68]],
+      battery: [[10,34],[82,34],[82,66],[10,66],[10,34],[90,42],[90,58]],
+      wifi: [[16,38],[28,28],[44,22],[56,22],[72,28],[84,38],[28,54],[40,46],[60,46],[72,54],[40,70],[50,62],[60,70],[50,84]],
+      raindrop: [[50,8],[70,36],[78,56],[72,76],[58,90],[42,90],[28,76],[22,56],[30,36],[50,8]],
+      snowflake: [[50,10],[50,90],[16,30],[84,70],[84,30],[16,70],[34,18],[50,32],[66,18],[34,82],[50,68],[66,82]],
+      flame: [[56,10],[60,28],[74,44],[78,62],[70,80],[54,92],[36,88],[24,74],[24,54],[34,38],[42,24],[48,42],[56,10]],
+      cactus: [[50,10],[50,90],[34,90],[34,58],[22,58],[18,46],[22,34],[34,34],[34,48],[66,90],[66,66],[78,66],[82,54],[78,42],[66,42],[66,58],[50,10]],
+      mushroom: [[14,42],[24,24],[44,14],[56,14],[76,24],[86,42],[14,42],[34,42],[34,88],[66,88],[66,42]],
+      paw: [[32,20],[48,14],[64,20],[24,42],[40,38],[56,38],[72,42],[50,78],[30,66],[24,52],[76,52],[70,66],[50,78]],
+      bone: [[20,24],[32,20],[42,28],[58,28],[68,20],[80,24],[84,36],[78,48],[58,48],[58,52],[78,52],[84,64],[80,76],[68,80],[58,72],[42,72],[32,80],[20,76],[16,64],[22,52],[42,52],[42,48],[22,48],[16,36],[20,24]],
+      bird: [[12,56],[28,34],[54,28],[74,34],[90,46],[74,56],[60,60],[44,72],[26,68],[12,56],[74,34],[90,22]],
+      butterfly: [[50,18],[34,28],[22,44],[20,58],[30,68],[44,64],[50,54],[56,64],[70,68],[80,58],[78,44],[66,28],[50,18],[50,54],[50,90]],
+      shell: [[14,74],[20,48],[34,28],[50,18],[66,28],[80,48],[86,74],[14,74],[26,74],[34,46],[50,18],[50,74],[66,46],[74,74]],
+      chair: [[28,20],[72,20],[72,48],[28,48],[28,20],[28,48],[22,84],[28,48],[72,48],[78,84]],
+      table: [[16,26],[84,26],[84,36],[16,36],[24,36],[24,86],[76,36],[76,86]],
+      lamp: [[24,24],[76,24],[64,50],[36,50],[50,50],[50,86],[30,86],[70,86]],
+      pencil: [[18,72],[58,32],[70,44],[30,84],[14,88],[18,72],[58,32],[78,12]],
+      brush: [[18,74],[52,40],[64,52],[30,86],[14,88],[18,74],[52,40],[82,10]],
+      ruler: [[20,80],[80,20],[90,30],[30,90],[20,80],[32,78],[38,72],[44,66],[50,60],[56,54]],
+      hammer: [[20,22],[58,22],[66,34],[44,34],[76,66],[62,80],[30,48],[20,48]],
+      wrench: [[66,12],[82,18],[72,28],[82,38],[70,52],[56,42],[20,78],[12,70],[48,34],[38,20],[52,8],[66,12]],
+      glasses: [[18,52],[24,34],[38,30],[52,34],[56,52],[44,66],[30,66],[18,52],[56,52],[64,52],[68,34],[82,30],[94,34],[98,52],[86,66],[72,66],[56,52]],
+      hat: [[18,62],[82,62],[70,46],[60,20],[40,20],[30,46],[18,62],[6,70],[94,70]],
+      shoe: [[14,58],[34,58],[48,44],[62,50],[78,56],[90,58],[90,74],[14,74],[14,58]],
+      bottle: [[38,10],[62,10],[62,22],[58,30],[58,82],[50,92],[42,82],[42,30],[38,22],[38,10]],
+      fork: [[34,10],[34,34],[42,10],[42,34],[50,10],[50,34],[42,34],[42,90]],
+      spoon: [[50,10],[64,18],[70,32],[64,46],[50,54],[42,54],[42,90],[58,54],[50,10]],
+      plate: [[50,10],[74,18],[90,40],[92,62],[82,82],[60,92],[38,90],[18,78],[10,54],[16,30],[32,16],[50,10],[50,28],[64,34],[72,48],[70,62],[58,74],[44,76],[30,66],[28,50],[34,36],[50,28]],
+      bag: [[26,28],[74,28],[82,38],[82,82],[18,82],[18,38],[26,28],[34,28],[34,18],[50,10],[66,18],[66,28]],
+      shield: [[50,8],[82,20],[82,48],[74,72],[50,92],[26,72],[18,48],[18,20],[50,8]],
+      car: [[12,58],[20,42],[34,34],[66,34],[80,42],[88,58],[88,72],[76,72],[70,82],[30,82],[24,72],[12,72],[12,58]],
+      bus: [[14,28],[86,28],[86,68],[14,68],[14,28],[24,76],[76,76]],
+      train: [[24,20],[76,20],[82,28],[82,72],[50,92],[18,72],[18,28],[24,20]],
+      bicycle: [[20,72],[34,40],[48,40],[64,72],[78,72],[50,20],[34,40],[64,72]],
+      boat: [[18,64],[82,64],[68,82],[32,82],[18,64],[50,20],[50,64],[50,22],[70,42],[50,42]],
+      truck: [[10,50],[56,50],[56,34],[74,34],[88,50],[88,72],[10,72],[10,50],[26,82],[66,82]],
+      helicopter: [[18,54],[36,36],[62,36],[78,46],[82,60],[70,72],[34,72],[18,54],[46,20],[46,36],[10,18],[90,18]],
+      scooter: [[28,80],[38,60],[60,60],[70,24],[80,24],[70,24],[60,60],[80,80]],
+      submarine: [[10,60],[24,44],[46,36],[70,40],[86,52],[92,60],[80,70],[24,70],[10,60],[50,36],[50,20],[66,20]],
+      avatar: [[50,10],[72,18],[88,34],[92,54],[84,74],[66,88],[50,92],[34,88],[16,74],[8,54],[12,34],[28,18],[50,10],[24,92],[76,92]],
+      boy: [[28,22],[42,10],[62,10],[76,22],[82,42],[76,62],[62,76],[38,76],[24,62],[18,42],[22,22],[28,22],[24,92],[76,92]],
+      girl: [[24,30],[34,14],[50,10],[66,14],[76,30],[82,50],[76,70],[62,82],[38,82],[24,70],[18,50],[24,30],[20,92],[80,92]],
+      baby: [[50,12],[42,6],[54,2],[50,12],[30,18],[18,34],[14,54],[22,74],[40,88],[60,88],[78,74],[86,54],[82,34],[70,18],[50,12],[24,92],[76,92]],
+      happyface: [[50,10],[74,18],[90,40],[92,62],[82,82],[60,92],[38,90],[18,78],[10,54],[16,30],[32,16],[50,10],[28,36],[36,30],[44,36],[56,36],[64,30],[72,36],[28,62],[38,74],[50,78],[62,74],[72,62]],
+      sadface: [[50,10],[74,18],[90,40],[92,62],[82,82],[60,92],[38,90],[18,78],[10,54],[16,30],[32,16],[50,10],[30,38],[30,40],[70,38],[70,40],[30,72],[42,62],[58,62],[70,72]],
+      wink: [[50,10],[74,18],[90,40],[92,62],[82,82],[60,92],[38,90],[18,78],[10,54],[16,30],[32,16],[50,10],[30,38],[30,40],[62,40],[74,40],[28,62],[38,74],[50,78],[62,74],[72,62]],
+      coolface: [[50,10],[74,18],[90,40],[92,62],[82,82],[60,92],[38,90],[18,78],[10,54],[16,30],[32,16],[50,10],[24,32],[44,32],[44,46],[24,46],[56,32],[76,32],[76,46],[56,46],[30,68],[44,74],[60,74],[72,68]],
+      angryface: [[50,10],[74,18],[90,40],[92,62],[82,82],[60,92],[38,90],[18,78],[10,54],[16,30],[32,16],[50,10],[24,30],[40,38],[60,38],[76,30],[30,72],[42,62],[58,62],[70,72]],
+      surprisedface: [[50,10],[74,18],[90,40],[92,62],[82,82],[60,92],[38,90],[18,78],[10,54],[16,30],[32,16],[50,10],[30,38],[30,40],[70,38],[70,40],[50,62],[60,72],[50,82],[40,72],[50,62]],
+      cryface: [[50,10],[74,18],[90,40],[92,62],[82,82],[60,92],[38,90],[18,78],[10,54],[16,30],[32,16],[50,10],[30,38],[30,40],[70,38],[70,40],[30,46],[24,62],[30,76],[70,46],[76,62],[70,76],[30,72],[42,62],[58,62],[70,72]],
+      laughface: [[50,10],[74,18],[90,40],[92,62],[82,82],[60,92],[38,90],[18,78],[10,54],[16,30],[32,16],[50,10],[28,34],[38,28],[44,34],[56,34],[62,28],[72,34],[28,58],[40,80],[60,80],[72,58]],
+      maskface: [[50,10],[74,18],[90,40],[92,62],[82,82],[60,92],[38,90],[18,78],[10,54],[16,30],[32,16],[50,10],[22,42],[78,42],[74,64],[26,64],[24,92],[76,92]],
+      catface: [[26,18],[38,8],[44,24],[56,24],[62,8],[74,18],[82,34],[80,56],[70,74],[50,86],[30,74],[20,56],[18,34],[26,18],[26,54],[38,42],[50,54],[62,42],[74,54],[30,68],[40,72],[60,72],[70,68]],
+      dogface: [[20,24],[8,10],[14,34],[20,46],[26,18],[38,10],[62,10],[74,18],[80,46],[86,34],[92,10],[80,24],[80,56],[66,78],[50,86],[34,78],[20,56],[20,24],[34,46],[66,46],[50,58],[40,70],[60,70]]
+    };
+
+    function pointDistance(a, b) {
+      return Math.hypot(a.x - b.x, a.y - b.y);
+    }
+
+    function clonePoints(points) {
+      return points.map((point) => ({ x: point.x, y: point.y }));
+    }
+
+    function pathLength(points) {
+      let length = 0;
+      for (let index = 1; index < points.length; index += 1) {
+        length += pointDistance(points[index - 1], points[index]);
+      }
+      return length;
+    }
+
+    function centroid(points) {
+      const total = points.reduce((accumulator, point) => {
+        accumulator.x += point.x;
+        accumulator.y += point.y;
+        return accumulator;
+      }, { x: 0, y: 0 });
+
+      return {
+        x: total.x / points.length,
+        y: total.y / points.length
+      };
+    }
+
+    function resamplePoints(points, count) {
+      const source = clonePoints(points);
+      const interval = pathLength(source) / Math.max(count - 1, 1);
+      let accumulated = 0;
+      const sampled = [source[0]];
+
+      for (let index = 1; index < source.length; index += 1) {
+        const previous = source[index - 1];
+        const current = source[index];
+        const segmentLength = pointDistance(previous, current);
+        if (!segmentLength) {
+          continue;
+        }
+
+        if (accumulated + segmentLength >= interval) {
+          const ratio = (interval - accumulated) / segmentLength;
+          const interpolated = {
+            x: previous.x + ratio * (current.x - previous.x),
+            y: previous.y + ratio * (current.y - previous.y)
+          };
+          sampled.push(interpolated);
+          source.splice(index, 0, interpolated);
+          accumulated = 0;
+        } else {
+          accumulated += segmentLength;
+        }
+      }
+
+      while (sampled.length < count) {
+        sampled.push({ ...source[source.length - 1] });
+      }
+
+      return sampled;
+    }
+
+    function rotateBy(points, radians) {
+      const center = centroid(points);
+      const cosine = Math.cos(radians);
+      const sine = Math.sin(radians);
+      return points.map((point) => {
+        const dx = point.x - center.x;
+        const dy = point.y - center.y;
+        return {
+          x: dx * cosine - dy * sine + center.x,
+          y: dx * sine + dy * cosine + center.y
+        };
+      });
+    }
+
+    function indicativeAngle(points) {
+      const center = centroid(points);
+      return Math.atan2(center.y - points[0].y, center.x - points[0].x);
+    }
+
+    function boundingBox(points) {
+      const xs = points.map((point) => point.x);
+      const ys = points.map((point) => point.y);
+      return {
+        minX: Math.min(...xs),
+        maxX: Math.max(...xs),
+        minY: Math.min(...ys),
+        maxY: Math.max(...ys)
+      };
+    }
+
+    function scaleToSquare(points, size) {
+      const box = boundingBox(points);
+      const width = Math.max(box.maxX - box.minX, 1);
+      const height = Math.max(box.maxY - box.minY, 1);
+      return points.map((point) => ({
+        x: (point.x - box.minX) * (size / width),
+        y: (point.y - box.minY) * (size / height)
+      }));
+    }
+
+    function translateToOrigin(points) {
+      const center = centroid(points);
+      return points.map((point) => ({
+        x: point.x - center.x,
+        y: point.y - center.y
+      }));
+    }
+
+    function normalizeGesture(points) {
+      if (points.length < 2 || pathLength(points) < 10) {
+        throw new Error("草图太短了，请再多画一点");
+      }
+
+      const sampled = resamplePoints(points, GESTURE_POINT_COUNT);
+      const rotated = rotateBy(sampled, -indicativeAngle(sampled));
+      const scaled = scaleToSquare(rotated, GESTURE_SQUARE_SIZE);
+      return translateToOrigin(scaled);
+    }
+
+    function gestureDistance(a, b) {
+      let total = 0;
+      for (let index = 0; index < a.length; index += 1) {
+        total += pointDistance(a[index], b[index]);
+      }
+      return total / a.length;
+    }
+
+    function flattenSketchStrokes(strokes) {
+      return strokes.flatMap((stroke) => stroke.map((point) => ({ x: point.x, y: point.y })));
+    }
+
+    function estimateCornerCount(points) {
+      let corners = 0;
+      for (let index = 2; index < points.length; index += 6) {
+        const a = points[index - 2];
+        const b = points[index - 1];
+        const c = points[index];
+        const angle1 = Math.atan2(b.y - a.y, b.x - a.x);
+        const angle2 = Math.atan2(c.y - b.y, c.x - b.x);
+        let delta = Math.abs(angle2 - angle1);
+        if (delta > Math.PI) {
+          delta = Math.abs(delta - Math.PI * 2);
+        }
+        if (delta > 0.72) {
+          corners += 1;
+        }
+      }
+      return corners;
+    }
+
+    function analyzeGesture(points) {
+      const box = boundingBox(points);
+      const width = Math.max(box.maxX - box.minX, 1);
+      const height = Math.max(box.maxY - box.minY, 1);
+      const diagonal = Math.hypot(width, height) || 1;
+      const closed = pointDistance(points[0], points[points.length - 1]) / diagonal < 0.24;
+      return {
+        closed,
+        aspectRatio: width / height,
+        cornerCount: estimateCornerCount(points)
+      };
+    }
+
+    function analyzeSketchStructure(strokes) {
+      const validStrokes = strokes.filter((stroke) => stroke.length > 1);
+      const strokeBoxes = validStrokes.map((stroke) => {
+        const box = boundingBox(stroke);
+        return {
+          stroke,
+          box,
+          width: Math.max(box.maxX - box.minX, 1),
+          height: Math.max(box.maxY - box.minY, 1),
+          length: pathLength(stroke),
+          closed: pointDistance(stroke[0], stroke[stroke.length - 1]) / (Math.hypot(Math.max(box.maxX - box.minX, 1), Math.max(box.maxY - box.minY, 1)) || 1) < 0.24
+        };
+      });
+
+      const sortedByArea = [...strokeBoxes].sort((left, right) => (right.width * right.height) - (left.width * left.height));
+      const main = sortedByArea[0];
+      if (!main) {
+        return {
+          strokeCount: 0,
+          faceLike: false
+        };
+      }
+
+      const mainArea = main.width * main.height;
+      const mainAspect = main.width / main.height;
+      const smallInnerStrokes = strokeBoxes.filter((item) => {
+        if (item === main) {
+          return false;
+        }
+
+        const area = item.width * item.height;
+        const center = centroid(item.stroke);
+        const insideMain = center.x >= main.box.minX && center.x <= main.box.maxX && center.y >= main.box.minY && center.y <= main.box.maxY;
+        return insideMain && area < mainArea * 0.18;
+      });
+
+      return {
+        strokeCount: validStrokes.length,
+        faceLike: main.closed && mainAspect > 0.76 && mainAspect < 1.28 && smallInnerStrokes.length >= 2
+      };
+    }
+
+    function gesturePenalty(templateKey, analysis, structure) {
+      let penalty = 0;
+      const expectsOpen = OPEN_GESTURES.has(templateKey);
+      const isFaceTemplate = TEMPLATE_CATEGORY[templateKey] === "face";
+
+      if (expectsOpen === analysis.closed) {
+        penalty += 16;
+      }
+
+      if (templateKey === "arrow" && analysis.aspectRatio < 1.15) {
+        penalty += 8;
+      }
+
+      if (templateKey === "check" && analysis.aspectRatio < 0.75) {
+        penalty += 10;
+      }
+
+      if ((templateKey === "house" || templateKey === "speech" || templateKey === "star") && analysis.cornerCount < 4) {
+        penalty += 8;
+      }
+
+      if ((templateKey === "cloud" || templateKey === "heart" || templateKey === "leaf" || templateKey === "fish") && analysis.cornerCount > 8) {
+        penalty += 6;
+      }
+
+      if ((templateKey === "sun" || templateKey === "flower" || templateKey === "target") && analysis.closed && analysis.cornerCount < 6) {
+        penalty += 6;
+      }
+
+      if ((templateKey === "phone" || templateKey === "book" || templateKey === "camera" || templateKey === "gift") && analysis.aspectRatio > 1.4) {
+        penalty += 6;
+      }
+
+      if (structure.faceLike && isFaceTemplate) {
+        penalty -= 18;
+      }
+
+      if (structure.faceLike && !isFaceTemplate) {
+        penalty += 14;
+      }
+
+      if (!structure.faceLike && isFaceTemplate && structure.strokeCount <= 1) {
+        penalty += 10;
+      }
+
+      return penalty;
+    }
+
+    const GESTURE_TEMPLATES = Object.entries(GESTURE_RAW_TEMPLATES).map(([key, rawPoints]) => {
+      const points = rawPoints.map(([x, y]) => ({ x, y }));
+      return {
+        key,
+        points: normalizeGesture(points)
+      };
+    });
+
+    function recognizeSketchLocally(strokes) {
+      return rankSketchCandidates(strokes, "all")[0];
+    }
+
+    function rankSketchCandidates(strokes, category = "all") {
+      const flattened = flattenSketchStrokes(strokes);
+      const normalized = normalizeGesture(flattened);
+      const analysis = analyzeGesture(flattened);
+      const structure = analyzeSketchStructure(strokes);
+      const ranked = GESTURE_TEMPLATES
+        .filter((template) => category === "all" || TEMPLATE_CATEGORY[template.key] === category)
+        .map((template) => ({
+          key: template.key,
+          distance: gestureDistance(normalized, template.points) + gesturePenalty(template.key, analysis, structure)
+        }))
+        .sort((left, right) => left.distance - right.distance);
+
+      if (!ranked.length) {
+        throw new Error("当前类别下没有可用模板");
+      }
+
+      return ranked.slice(0, 3).map((item, index) => {
+        const next = ranked[index + 1] || { distance: item.distance + 18 };
+        const confidence = Math.max(0.18, Math.min(0.98, 1 - item.distance / 68 + Math.min(0.16, (next.distance - item.distance) / 90)));
+        return {
+          template: item.key,
+          label: TEMPLATE_LIBRARY[item.key].label,
+          confidence
+        };
+      });
+    }
+
+    const svgHost = document.getElementById("svg-host");
+    let svg = document.getElementById("scribe-svg");
+    const replayButton = document.getElementById("replay");
+    const importTrigger = document.getElementById("import-trigger");
+    const fileInput = document.getElementById("svg-file-input");
+    const timingLabel = document.getElementById("timing");
+    const speedRange = document.getElementById("speed-range");
+    const speedValue = document.getElementById("speed-value");
+    const progressRange = document.getElementById("progress-range");
+    const progressValue = document.getElementById("progress-value");
+    const animationModeSelect = document.getElementById("animation-mode");
+    const textInput = document.getElementById("text-input");
+    const generateTextPathButton = document.getElementById("generate-text-path");
+    const textDrawResult = document.getElementById("text-draw-result");
+    let currentMode = animationModeSelect.value;
+    let player = createScribeAnimation(svg, {
+      mode: currentMode,
+      pauseAfterStroke: 70,
+      finishPause: 320
+    });
+
+    let playing = false;
+    let rafId = 0;
+    let playheadMs = 0;
+    let lastFrameTime = 0;
+    let speedMultiplier = 1;
+
+    function formatPercent(value) {
+      return `${Math.round(value * 100)}%`;
+    }
+
+    function updateProgressUi() {
+      const ratio = player.totalDuration ? playheadMs / player.totalDuration : 0;
+      progressRange.value = String(Math.round(Math.min(Math.max(ratio, 0), 1) * 1000));
+      progressValue.textContent = formatPercent(Math.min(Math.max(ratio, 0), 1));
+    }
+
+    function renderCurrentFrame() {
+      playheadMs = player.renderAt(playheadMs) ?? 0;
+      updateProgressUi();
+    }
+
+    function showStaticPreview() {
+      svg.querySelectorAll("[data-draw]").forEach((node) => {
+        node.style.visibility = "visible";
+        node.style.opacity = "1";
+        if (node.nodeName && node.nodeName.toLowerCase() === "text") {
+          node.style.clipPath = "none";
+        } else if (typeof node.getTotalLength === "function") {
+          const length = node.getTotalLength();
+          node.style.strokeDasharray = length.toFixed(2);
+          node.style.strokeDashoffset = "0";
+        }
+      });
+
+      svg.querySelectorAll("[data-fill]").forEach((node) => {
+        node.classList.add("is-visible");
+        node.style.visibility = "visible";
+        node.style.opacity = node.dataset.targetOpacity || "1";
+        node.style.clipPath = "none";
+        node.style.transform = "translate(0px, 0px) rotate(0deg) scale(1)";
+        node.style.filter = "none";
+      });
+
+      svg.querySelectorAll("[data-draw][data-generated-stroke='true']").forEach((node) => {
+        node.style.fill = "none";
+        node.style.opacity = "0";
+      });
+
+      svg.querySelectorAll(".fill-reveal").forEach((node) => {
+        node.style.opacity = node.dataset.targetOpacity || "1";
+        node.style.visibility = "visible";
+      });
+
+      svg.querySelectorAll(".scribe-pen, .scribe-glow, .scribe-shadow").forEach((node) => {
+        node.style.opacity = "0";
+      });
+
+      progressRange.value = "0";
+      progressValue.textContent = "0%";
+    }
+
+    function rebuildPlayer(resetPlayhead = true) {
+      player = createScribeAnimation(svg, {
+        mode: currentMode,
+        pauseAfterStroke: 55,
+        finishPause: 260
+      });
+
+      if (resetPlayhead) {
+        playheadMs = 0;
+      } else {
+        playheadMs = Math.min(playheadMs, player.totalDuration);
+      }
+
+      if (playing) {
+        renderCurrentFrame();
+        return;
+      }
+
+      showStaticPreview();
+    }
+
+    function stopPlayback() {
+      playing = false;
+      lastFrameTime = 0;
+      replayButton.disabled = false;
+      if (rafId) {
+        window.cancelAnimationFrame(rafId);
+        rafId = 0;
+      }
+    }
+
+    showStaticPreview();
+
+    function frame(now) {
+      if (!playing) {
+        return;
+      }
+
+      if (!lastFrameTime) {
+        lastFrameTime = now;
+      }
+
+      const delta = now - lastFrameTime;
+      lastFrameTime = now;
+      playheadMs = Math.min(playheadMs + delta * speedMultiplier, player.totalDuration);
+      renderCurrentFrame();
+
+      if (playheadMs >= player.totalDuration) {
+        stopPlayback();
+        timingLabel.textContent = "已完成，可切换动画或重新播放";
+        return;
+      }
+
+      rafId = window.requestAnimationFrame(frame);
+    }
+
+    function run(fromStart = false) {
+      if (fromStart) {
+        playheadMs = 0;
+        renderCurrentFrame();
+      }
+
+      if (playing) {
+        return;
+      }
+
+      playing = true;
+      replayButton.disabled = true;
+      timingLabel.textContent = "正在绘制...";
+      lastFrameTime = 0;
+      rafId = window.requestAnimationFrame(frame);
+    }
+
+    async function importSvgFile(file) {
+      stopPlayback();
+
+      const markup = await file.text();
+      const importedSvg = parseSvgMarkup(markup);
+
+      importedSvg.id = "scribe-svg";
+      importedSvg.setAttribute("role", "img");
+      importedSvg.setAttribute("aria-label", file.name);
+      svgHost.replaceChildren(importedSvg);
+      svg = importedSvg;
+      const drawableCount = annotateImportedSvg(svg);
+      rebuildPlayer(true);
+      if (!drawableCount) {
+        timingLabel.textContent = "已导入，但没有识别到可动画的图形";
+        return;
+      }
+
+      timingLabel.textContent = "导入成功，请点击播放";
+    }
+
+    async function generateTextSvg() {
+      const markup = buildTextSvgMarkup(textInput.value);
+      stopPlayback();
+      const generatedSvg = createSvgFromMarkup(markup);
+      generatedSvg.id = "scribe-svg";
+      generatedSvg.setAttribute("role", "img");
+      generatedSvg.setAttribute("aria-label", textInput.value.trim() || "文字路径动画");
+      svgHost.replaceChildren(generatedSvg);
+      svg = generatedSvg;
+      const drawableCount = svg.querySelectorAll("[data-draw]").length;
+      rebuildPlayer(true);
+      if (!drawableCount) {
+        throw new Error("文字已生成，但没有得到可动画路径");
+      }
+
+      textDrawResult.textContent = "文字动画已生成。";
+      timingLabel.textContent = "文字动画已生成，请点击播放";
+    }
+
+    speedRange.addEventListener("input", (event) => {
+      speedMultiplier = Number(event.target.value);
+      speedValue.textContent = `${speedMultiplier.toFixed(2)}x`;
+    });
+
+    progressRange.addEventListener("input", (event) => {
+      const ratio = Number(event.target.value) / 1000;
+      playheadMs = player.totalDuration * ratio;
+      renderCurrentFrame();
+      timingLabel.textContent = playing ? "正在绘制..." : "已定位到当前进度";
+    });
+
+    animationModeSelect.addEventListener("change", (event) => {
+      currentMode = event.target.value;
+      stopPlayback();
+      rebuildPlayer(true);
+      timingLabel.textContent = "动画类型已切换，请点击播放";
+    });
+
+    replayButton.addEventListener("click", () => run(true));
+    importTrigger.addEventListener("click", () => fileInput.click());
+    if (generateTextPathButton && textInput && textDrawResult) {
+      generateTextPathButton.addEventListener("click", async () => {
+        generateTextPathButton.disabled = true;
+        replayButton.disabled = true;
+        importTrigger.disabled = true;
+        textDrawResult.textContent = "正在生成文字路径...";
+        timingLabel.textContent = "正在准备文字 SVG...";
+
+        try {
+          await generateTextSvg();
+        } catch (error) {
+          const message = error instanceof Error ? error.message : "文字路径生成失败";
+          textDrawResult.textContent = message;
+          timingLabel.textContent = message;
+        } finally {
+          generateTextPathButton.disabled = false;
+          replayButton.disabled = false;
+          importTrigger.disabled = false;
+        }
+      });
+    }
+    fileInput.addEventListener("change", async (event) => {
+      const [file] = event.target.files || [];
+      if (!file) {
+        return;
+      }
+
+      replayButton.disabled = true;
+      importTrigger.disabled = true;
+      timingLabel.textContent = "正在导入 SVG...";
+
+      try {
+        await importSvgFile(file);
+      } catch (error) {
+        timingLabel.textContent = error instanceof Error ? error.message : "SVG 导入失败";
+      } finally {
+        playing = false;
+        replayButton.disabled = false;
+        importTrigger.disabled = false;
+        fileInput.value = "";
+      }
+    });
+    renderCurrentFrame();
+  </script>
+</body>
+</html>
