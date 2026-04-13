@@ -4,6 +4,8 @@ An agent-oriented skill for turning an SVG into a hand-drawn animation deliverab
 
 This repository is intentionally small. It contains only the skill definition, reusable assets, and one example demo.
 
+![Hand-drawn preview](docs/hand-drawn-preview.gif)
+
 Default deliverables:
 - `preview.html`
 - `player.js`
